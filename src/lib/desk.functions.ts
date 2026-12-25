@@ -1,0 +1,326 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { composeEmployeeBody, findLawyerLeaks, textToHtml } from "./redact";
+import { forwardWithNewBody } from "./outlook.server";
+import { recomputeCaseStatus, runSync } from "./sync.server";
+
+const MAIL_COLUMNS =
+  "id, case_id, kind, from_name, from_email, received_at, subject, body_text, attachments, ai_summary, ai_note, forward_to, forward_subject, forward_body, forward_status, forward_error, forwarded_at, cases(id, case_no, subject, requester_name, requester_email, category, status)";
+
+export interface AttachmentMeta {
+  name: string;
+  size: number;
+}
+
+function toAttachments(value: unknown): AttachmentMeta[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((v) => {
+    if (v && typeof v === "object" && "name" in v && typeof v.name === "string") {
+      const size = "size" in v && typeof v.size === "number" ? v.size : 0;
+      return [{ name: v.name, size }];
+    }
+    return [];
+  });
+}
+
+export const getQueue = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [mails, settings, openCases] = await Promise.all([
+      context.supabase
+        .from("mails")
+        .select(MAIL_COLUMNS)
+        .in("forward_status", ["pending", "sending"])
+        .order("received_at", { ascending: true })
+        .limit(100),
+      context.supabase
+        .from("app_settings")
+        .select("lawyer_emails, last_synced_at, last_sync_error")
+        .eq("id", 1)
+        .single(),
+      context.supabase
+        .from("cases")
+        .select("id, case_no, subject, requester_name")
+        .neq("status", "已忽略")
+        .order("last_activity_at", { ascending: false })
+        .limit(50),
+    ]);
+    if (mails.error) throw new Error(mails.error.message);
+    return {
+      mails: (mails.data ?? []).map((m) => ({ ...m, attachments: toAttachments(m.attachments) })),
+      configured: (settings.data?.lawyer_emails.length ?? 0) > 0,
+      lastSyncedAt: settings.data?.last_synced_at ?? null,
+      lastSyncError: settings.data?.last_sync_error ?? null,
+      openCases: openCases.data ?? [],
+    };
+  });
+
+const PAGE_SIZE = 30;
+
+function cleanQuery(q: string): string {
+  return q.replace(/[,()%*\\"']/g, " ").trim().slice(0, 60);
+}
+
+export const getLedger = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ q: z.string().max(100).default(""), page: z.number().int().min(1).default(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const q = cleanQuery(data.q);
+    let query = context.supabase
+      .from("mails")
+      .select(MAIL_COLUMNS, { count: "exact" })
+      .order("received_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range((data.page - 1) * PAGE_SIZE, data.page * PAGE_SIZE - 1);
+    if (q) query = query.or(`subject.ilike.%${q}%,from_name.ilike.%${q}%,from_email.ilike.%${q}%,ai_summary.ilike.%${q}%,forward_subject.ilike.%${q}%`);
+    const { data: rows, count, error } = await query;
+    if (error) throw new Error(error.message);
+    return {
+      rows: (rows ?? []).map((m) => ({ ...m, attachments: toAttachments(m.attachments) })),
+      total: count ?? 0,
+      pageSize: PAGE_SIZE,
+    };
+  });
+
+export const exportLedger = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const all: Array<{
+      case_no: string;
+      direction: string;
+      received_at: string;
+      requester: string;
+      from: string;
+      to: string;
+      subject: string;
+      summary: string;
+      files: string;
+      category: string;
+      status: string;
+      forwarded_at: string | null;
+    }> = [];
+    const size = 500;
+    for (let from = 0; from < 20000; from += size) {
+      const { data: rows, error } = await context.supabase
+        .from("mails")
+        .select(MAIL_COLUMNS)
+        .order("received_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + size - 1);
+      if (error) throw new Error(error.message);
+      const list = rows ?? [];
+      for (const m of list) {
+        const isLawyer = m.kind === "lawyer_reply";
+        all.push({
+          case_no: m.cases?.case_no ?? "",
+          direction: isLawyer ? "律师 → 员工" : "员工 → 律师",
+          received_at: m.received_at,
+          requester: m.cases?.requester_name ?? "",
+          from: isLawyer ? "法律顾问" : `${m.from_name} <${m.from_email}>`,
+          to: isLawyer ? m.forward_to.join("; ") : "法律顾问",
+          subject: m.cases?.subject ?? m.subject,
+          summary: m.ai_summary,
+          files: toAttachments(m.attachments).map((a) => a.name).join("; "),
+          category: m.cases?.category ?? "",
+          status: m.forward_status === "sent" ? "已转发" : m.forward_status === "skipped" ? "已忽略" : "待确认",
+          forwarded_at: m.forwarded_at,
+        });
+      }
+      if (list.length === 0) break;
+    }
+    return all;
+  });
+
+export const getCase = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const [c, mails] = await Promise.all([
+      context.supabase.from("cases").select("*").eq("id", data.id).maybeSingle(),
+      context.supabase.from("mails").select(MAIL_COLUMNS).eq("case_id", data.id).order("received_at", { ascending: true }),
+    ]);
+    if (c.error) throw new Error(c.error.message);
+    return {
+      case: c.data,
+      mails: (mails.data ?? []).map((m) => ({ ...m, attachments: toAttachments(m.attachments) })),
+    };
+  });
+
+export const closeCase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid(), closed: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("cases")
+      .update({ status: data.closed ? "已办结" : "已回复员工" })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    if (!data.closed) await recomputeCaseStatus(context.supabase, data.id);
+    return { ok: true };
+  });
+
+export const getSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("app_settings")
+      .select("lawyer_name, lawyer_emails, lawyer_aliases, internal_domains, last_synced_at, last_sync_error")
+      .eq("id", 1)
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  });
+
+const listOf = (item: z.ZodString) => z.array(item).max(20);
+
+export const saveSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        lawyer_name: z.string().trim().max(50),
+        lawyer_emails: listOf(z.string().trim().toLowerCase().email().max(255)).min(1),
+        lawyer_aliases: listOf(z.string().trim().min(2).max(60)),
+        internal_domains: listOf(
+          z
+            .string()
+            .trim()
+            .toLowerCase()
+            .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/)
+            .max(100),
+        ),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("app_settings")
+      .update({ ...data, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const syncMailbox = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => runSync(context.supabase));
+
+export const assignCase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ mailId: z.string().uuid(), caseId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const [mail, c] = await Promise.all([
+      context.supabase.from("mails").select("id, kind, case_id, forward_body, forward_status").eq("id", data.mailId).single(),
+      context.supabase.from("cases").select("id, case_no, subject, requester_name, requester_email").eq("id", data.caseId).single(),
+    ]);
+    if (mail.error || c.error || !mail.data || !c.data) return { ok: false, error: "找不到这封邮件或事项" };
+    if (mail.data.case_id || mail.data.forward_status !== "pending" || mail.data.kind !== "lawyer_reply") {
+      return { ok: false, error: "这封邮件已经归属到事项" };
+    }
+    const { error } = await context.supabase
+      .from("mails")
+      .update({
+        case_id: c.data.id,
+        forward_to: [c.data.requester_email],
+        forward_subject: `[${c.data.case_no}] 法律顾问回复：${c.data.subject}`,
+        forward_body: composeEmployeeBody({
+          requesterName: c.data.requester_name,
+          caseNo: c.data.case_no,
+          redactedBody: mail.data.forward_body,
+        }),
+        ai_note: "",
+      })
+      .eq("id", data.mailId);
+    if (error) return { ok: false, error: error.message };
+    await recomputeCaseStatus(context.supabase, c.data.id);
+    return { ok: true, error: null };
+  });
+
+export const skipMail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("mails")
+      .update({ forward_status: "skipped", forwarded_by: context.userId })
+      .eq("id", data.id)
+      .eq("forward_status", "pending")
+      .select("case_id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (row?.case_id) await recomputeCaseStatus(context.supabase, row.case_id);
+    return { ok: true };
+  });
+
+export const approveMail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        to: z.array(z.string().trim().toLowerCase().email().max(255)).min(1).max(10),
+        subject: z.string().trim().min(1).max(300).regex(/^[^\r\n]*$/),
+        body: z.string().trim().min(1).max(50000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: boolean; error: string | null }> => {
+    const db = context.supabase;
+    const [settings, mail] = await Promise.all([
+      db.from("app_settings").select("lawyer_name, lawyer_emails, lawyer_aliases").eq("id", 1).single(),
+      db.from("mails").select("id, kind, case_id, source_message_id, forward_status").eq("id", data.id).single(),
+    ]);
+    if (settings.error || !settings.data || mail.error || !mail.data) return { ok: false, error: "找不到这封邮件" };
+    if (!mail.data.case_id) return { ok: false, error: "请先选择这封回信属于哪个事项" };
+
+    const lawyerEmails = settings.data.lawyer_emails.map((e) => e.toLowerCase());
+    if (mail.data.kind === "lawyer_reply") {
+      // Rule: nothing sent to an employee may carry the lawyer's contact details.
+      if (data.to.some((t) => lawyerEmails.includes(t))) return { ok: false, error: "收件人不能是律师邮箱" };
+      const leaks = findLawyerLeaks(`${data.subject}\n${data.body}`, {
+        name: settings.data.lawyer_name,
+        emails: settings.data.lawyer_emails,
+        aliases: settings.data.lawyer_aliases,
+      });
+      if (leaks.length > 0) {
+        return { ok: false, error: `内容中仍包含律师信息（${leaks.join("、")}），请删除后再发送` };
+      }
+    }
+
+    const { data: claimed, error: claimError } = await db
+      .from("mails")
+      .update({ forward_status: "sending", forward_to: data.to, forward_subject: data.subject, forward_body: data.body })
+      .eq("id", data.id)
+      .eq("forward_status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (claimError) return { ok: false, error: claimError.message };
+    if (!claimed) return { ok: false, error: "这封邮件已经处理过了" };
+
+    try {
+      const result = await forwardWithNewBody({
+        sourceMessageId: mail.data.source_message_id,
+        to: data.to,
+        subject: data.subject,
+        html: textToHtml(data.body),
+        dropInlineAttachments: mail.data.kind === "lawyer_reply",
+      });
+      await db
+        .from("mails")
+        .update({
+          forward_status: "sent",
+          forward_error: null,
+          forwarded_at: new Date().toISOString(),
+          forwarded_by: context.userId,
+          sent_conversation_id: result.conversationId,
+        })
+        .eq("id", data.id);
+      await recomputeCaseStatus(db, mail.data.case_id);
+      return { ok: true, error: null };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "发送失败";
+      await db.from("mails").update({ forward_status: "pending", forward_error: message }).eq("id", data.id);
+      return { ok: false, error: "发送失败，邮件未发出，请稍后重试" };
+    }
+  });

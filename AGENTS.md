@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Access: sign-up is off; every signed-in (invited) account is trusted staff, so RLS is `to authenticated` with no roles table. Why: single-role internal tool.
+- Outbound mail goes only through `approveMail` in `src/lib/desk.functions.ts`; the cron route `/api/public/hooks/sync-mail` only ingests and drafts, never sends. Why: every send needs a human confirmation.
+- Mail is forwarded with Graph `createForward` + body replacement (`src/lib/outlook.server.ts`) so attachments carry over and no quoted original leaks.
+- Redaction and sender rules are pure functions in `src/lib/redact.ts`, tested in `src/test/redact.test.ts`; `approveMail` re-checks leaks server-side.
+- AI calls use `@lovable.dev/ai-gateway` `streamResponse` in `src/lib/ai.server.ts`; regenerate types with `bunx ai-gateway generate --model <slug>` when changing models.

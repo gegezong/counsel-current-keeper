@@ -14,7 +14,167 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      app_settings: {
+        Row: {
+          id: number
+          internal_domains: string[]
+          last_sync_error: string | null
+          last_synced_at: string | null
+          lawyer_aliases: string[]
+          lawyer_emails: string[]
+          lawyer_name: string
+          sync_cursor: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          internal_domains?: string[]
+          last_sync_error?: string | null
+          last_synced_at?: string | null
+          lawyer_aliases?: string[]
+          lawyer_emails?: string[]
+          lawyer_name?: string
+          sync_cursor?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          internal_domains?: string[]
+          last_sync_error?: string | null
+          last_synced_at?: string | null
+          lawyer_aliases?: string[]
+          lawyer_emails?: string[]
+          lawyer_name?: string
+          sync_cursor?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      cases: {
+        Row: {
+          case_no: string
+          category: string
+          created_at: string
+          id: string
+          last_activity_at: string
+          requester_email: string
+          requester_name: string
+          status: string
+          subject: string
+          summary: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_no?: string
+          category?: string
+          created_at?: string
+          id?: string
+          last_activity_at?: string
+          requester_email?: string
+          requester_name?: string
+          status?: string
+          subject?: string
+          summary?: string
+        }
+        Update: {
+          case_no?: string
+          category?: string
+          created_at?: string
+          id?: string
+          last_activity_at?: string
+          requester_email?: string
+          requester_name?: string
+          status?: string
+          subject?: string
+          summary?: string
+        }
+        Relationships: []
+      }
+      mails: {
+        Row: {
+          ai_note: string
+          ai_summary: string
+          attachments: NonNullable<Json>
+          body_text: string
+          case_id: string | null
+          conversation_id: string | null
+          created_at: string
+          forward_body: string
+          forward_error: string | null
+          forward_status: string
+          forward_subject: string
+          forward_to: string[]
+          forwarded_at: string | null
+          forwarded_by: string | null
+          from_email: string
+          from_name: string
+          id: string
+          kind: string
+          received_at: string
+          sent_conversation_id: string | null
+          source_message_id: string
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_note?: string
+          ai_summary?: string
+          attachments?: NonNullable<Json>
+          body_text?: string
+          case_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          forward_body?: string
+          forward_error?: string | null
+          forward_status?: string
+          forward_subject?: string
+          forward_to?: string[]
+          forwarded_at?: string | null
+          forwarded_by?: string | null
+          from_email: string
+          from_name?: string
+          id?: string
+          kind: string
+          received_at: string
+          sent_conversation_id?: string | null
+          source_message_id: string
+          subject?: string
+        }
+        Update: {
+          ai_note?: string
+          ai_summary?: string
+          attachments?: NonNullable<Json>
+          body_text?: string
+          case_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          forward_body?: string
+          forward_error?: string | null
+          forward_status?: string
+          forward_subject?: string
+          forward_to?: string[]
+          forwarded_at?: string | null
+          forwarded_by?: string | null
+          from_email?: string
+          from_name?: string
+          id?: string
+          kind?: string
+          received_at?: string
+          sent_conversation_id?: string | null
+          source_message_id?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mails_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
