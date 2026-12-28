@@ -122,9 +122,21 @@ export async function runSync(db: Db): Promise<SyncResult> {
         caseRow = data?.cases ?? null;
       }
       if (!caseRow && kind === "employee_request") {
+        // Reuse the branch/department this requester was last filed under.
+        const { data: previous } = await db
+          .from("cases")
+          .select("branch, department")
+          .eq("requester_email", fromEmail)
+          .neq("department", "")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
         const { data, error } = await db
           .from("cases")
           .insert({
+            branch: previous?.branch ?? "",
+            department: previous?.department ?? "",
+            consult_lawyer: settings.lawyer_name,
             subject: cleanSubject,
             requester_name: fromName || fromEmail,
             requester_email: fromEmail,

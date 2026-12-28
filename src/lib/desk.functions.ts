@@ -6,7 +6,7 @@ import { forwardWithNewBody } from "./outlook.server";
 import { recomputeCaseStatus, runSync } from "./sync.server";
 
 const MAIL_COLUMNS =
-  "id, case_id, kind, from_name, from_email, received_at, subject, body_text, attachments, ai_summary, ai_note, forward_to, forward_subject, forward_body, forward_status, forward_error, forwarded_at, cases(id, case_no, subject, requester_name, requester_email, category, status)";
+  "id, case_id, kind, from_name, from_email, received_at, subject, body_text, attachments, ai_summary, ai_note, forward_to, forward_subject, forward_body, forward_status, forward_error, forwarded_at, cases(id, case_no, subject, requester_name, requester_email, category, status, created_at, branch, department, consult_lawyer, remark)";
 
 export interface AttachmentMeta {
   name: string;
@@ -88,6 +88,11 @@ export const exportLedger = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const all: Array<{
       case_no: string;
+      branch: string;
+      department: string;
+      consult_date: string | null;
+      consult_lawyer: string;
+      remark: string;
       direction: string;
       received_at: string;
       requester: string;
@@ -114,6 +119,11 @@ export const exportLedger = createServerFn({ method: "GET" })
         const isLawyer = m.kind === "lawyer_reply";
         all.push({
           case_no: m.cases?.case_no ?? "",
+          branch: m.cases?.branch ?? "",
+          department: m.cases?.department ?? "",
+          consult_date: m.cases?.created_at ?? null,
+          consult_lawyer: m.cases?.consult_lawyer ?? "",
+          remark: m.cases?.remark ?? "",
           direction: isLawyer ? "律师 → 员工" : "员工 → 律师",
           received_at: m.received_at,
           requester: m.cases?.requester_name ?? "",
@@ -157,6 +167,26 @@ export const closeCase = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     if (!data.closed) await recomputeCaseStatus(context.supabase, data.id);
+    return { ok: true };
+  });
+
+export const updateCaseInfo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        branch: z.string().trim().max(50),
+        department: z.string().trim().max(50),
+        consult_lawyer: z.string().trim().max(50),
+        remark: z.string().trim().max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { id, ...fields } = data;
+    const { error } = await context.supabase.from("cases").update(fields).eq("id", id);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 

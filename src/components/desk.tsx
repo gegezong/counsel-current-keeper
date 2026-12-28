@@ -75,3 +75,8 @@ export function formatTime(iso: string | null): string {
     hour12: false,
   }).format(new Date(iso));
 }
+
+export function formatDay(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric" }).format(new Date(iso));
+}

@@ -53,11 +53,15 @@ export type Database = {
       }
       cases: {
         Row: {
+          branch: string
           case_no: string
           category: string
+          consult_lawyer: string
           created_at: string
+          department: string
           id: string
           last_activity_at: string
+          remark: string
           requester_email: string
           requester_name: string
           status: string
@@ -66,11 +70,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          branch?: string
           case_no?: string
           category?: string
+          consult_lawyer?: string
           created_at?: string
+          department?: string
           id?: string
           last_activity_at?: string
+          remark?: string
           requester_email?: string
           requester_name?: string
           status?: string
@@ -78,11 +86,15 @@ export type Database = {
           summary?: string
         }
         Update: {
+          branch?: string
           case_no?: string
           category?: string
+          consult_lawyer?: string
           created_at?: string
+          department?: string
           id?: string
           last_activity_at?: string
+          remark?: string
           requester_email?: string
           requester_name?: string
           status?: string

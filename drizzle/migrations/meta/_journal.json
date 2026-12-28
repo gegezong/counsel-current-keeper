@@ -8,6 +8,13 @@
       "when": 1798188567485,
       "tag": "0000_create_legal_liaison_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798429075897,
+      "tag": "0001_add_case_ledger_fields",
+      "breakpoints": true
     }
   ]
 }
