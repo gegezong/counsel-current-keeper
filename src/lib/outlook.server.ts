@@ -1,5 +1,7 @@
 import { mailboxFromContext } from "./mailbox";
+import { dataDir } from "./db.server";
 
+const GRAPH_URL = "https://graph.microsoft.com/v1.0";
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/microsoft_outlook";
 
 interface GraphInit {
@@ -8,20 +10,24 @@ interface GraphInit {
   textBody?: boolean;
 }
 
-async function graph<T>(path: string, init: GraphInit = {}): Promise<T> {
+/** One Graph call: straight to Microsoft with the app's own token when self-hosted, through the Outlook connection otherwise. */
+async function send(path: string, init: { method?: string; headers: Record<string, string>; body?: string }): Promise<Response> {
+  if (dataDir()) {
+    const { accessToken } = await import("./ms-auth.server");
+    return fetch(`${GRAPH_URL}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await accessToken()}` } });
+  }
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const outlookKey = process.env["MICROSOFT_OUTLOOK_API_KEY"];
   if (!lovableKey || !outlookKey) throw new Error("Outlook 邮箱尚未连接");
+  return fetch(`${GATEWAY_URL}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": outlookKey } });
+}
+
+async function graph<T>(path: string, init: GraphInit = {}): Promise<T> {
   const prefer = ['IdType="ImmutableId"'];
   if (init.textBody) prefer.push('outlook.body-content-type="text"');
-  const response = await fetch(`${GATEWAY_URL}${path}`, {
+  const response = await send(path, {
     method: init.method ?? "GET",
-    headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": outlookKey,
-      "Content-Type": "application/json",
-      Prefer: prefer.join(", "),
-    },
+    headers: { "Content-Type": "application/json", Prefer: prefer.join(", ") },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
   });
   if (!response.ok) {
@@ -64,7 +70,9 @@ export interface AttachmentInfo {
 /** The address of the mailbox this connection reads and sends from, or null when Outlook does not reveal it. */
 export async function getMailboxAddress(): Promise<string | null> {
   const data = await graph<{ "@odata.context"?: string }>("/me/mailFolders/inbox?$select=id");
-  return mailboxFromContext(data?.["@odata.context"]);
+  const address = mailboxFromContext(data?.["@odata.context"]);
+  if (address || !dataDir()) return address;
+  return (await (await import("./ms-auth.server")).connectedAccount()).account;
 }
 
 export async function listInboxSince(sinceIso: string, top: number): Promise<InboxMessage[]> {
@@ -97,11 +105,8 @@ export async function listAttachments(messageId: string): Promise<AttachmentInfo
 }
 
 export async function downloadOriginalAttachment(messageId: string, attachmentId: string): Promise<Blob> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const outlookKey = process.env["MICROSOFT_OUTLOOK_API_KEY"];
-  if (!lovableKey || !outlookKey) throw new Error("Outlook 邮箱尚未连接");
-  const response = await fetch(`${GATEWAY_URL}/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/$value`, {
-    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": outlookKey, Prefer: 'IdType="ImmutableId"' },
+  const response = await send(`/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/$value`, {
+    headers: { Prefer: 'IdType="ImmutableId"' },
   });
   if (!response.ok) {
     const text = await response.text();

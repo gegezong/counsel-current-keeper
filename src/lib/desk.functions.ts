@@ -284,16 +284,40 @@ export const syncMailbox = createServerFn({ method: "POST" })
     return runSync(context.supabase);
   });
 
-/** Which Outlook mailbox the app is connected to. The mailbox itself is chosen by the Outlook connection, not stored here. */
+/** Which mailbox the app is connected to, and how: the install's own Microsoft app when self-hosted, the Outlook connection otherwise. */
 export const getMailbox = createServerFn({ method: "GET" })
   .middleware([requireStaffSession])
   .handler(async () => {
+    const { dataDir } = await import("./db.server");
+    if (dataDir()) {
+      const { connectedAccount, microsoftApp, redirectUri } = await import("./ms-auth.server");
+      const base = { direct: true, configured: microsoftApp() !== null, redirectUri: redirectUri() };
+      const stored = await connectedAccount();
+      if (!base.configured || !stored.connected) return { ...base, connected: false, address: null };
+      try {
+        return { ...base, connected: true, address: (await getMailboxAddress()) ?? stored.account };
+      } catch (error) {
+        console.error("Mailbox check failed", error);
+        return { ...base, connected: false, address: stored.account };
+      }
+    }
+    const base = { direct: false, configured: true, redirectUri: "" };
     try {
-      return { connected: true, address: await getMailboxAddress() };
+      return { ...base, connected: true, address: await getMailboxAddress() };
     } catch (error) {
       console.error("Mailbox check failed", error);
-      return { connected: false, address: null };
+      return { ...base, connected: false, address: null };
     }
+  });
+
+/** Self-hosted only: forgets the stored Microsoft authorisation so another mailbox can be connected. */
+export const disconnectMailbox = createServerFn({ method: "POST" })
+  .middleware([requireStaffSession])
+  .handler(async () => {
+    const { dataDir } = await import("./db.server");
+    if (!dataDir()) return { ok: false };
+    await (await import("./ms-auth.server")).disconnectMailbox();
+    return { ok: true };
   });
 
 export const assignCase = createServerFn({ method: "POST" })

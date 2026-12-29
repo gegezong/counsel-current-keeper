@@ -23,6 +23,7 @@ import {
 import { PageHeader } from "@/components/desk";
 import { StaffSettings } from "@/components/StaffSettings";
 import { MailboxSettings } from "@/components/MailboxSettings";
+import { BackupSettings } from "@/components/BackupSettings";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "系统设置 · 法务对接台" }, { name: "robots", content: "noindex" }] }),
@@ -210,6 +211,7 @@ function SettingsPage() {
         <MailboxSettings lastSyncedAt={settings.data?.last_synced_at ?? null} />
 
         <StaffSettings />
+        <BackupSettings />
 
         <form
           className="space-y-5 rounded-lg border bg-card p-6 shadow-paper"

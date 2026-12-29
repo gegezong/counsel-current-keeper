@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/evidence/$mailId/$attachmentId")({
     const staff = await currentStaff();
     if (!staff || staff.mustChangePassword) return new Response("请先登录并完成密码修改", { status: 401 });
     if (!/^[0-9a-f-]{36}$/i.test(params.mailId)) return new Response("未找到文件", { status: 404 });
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = await (await import("@/lib/db.server")).getDb();
     const { evidenceFiles, EVIDENCE_BUCKET, canPreview } = await import("@/lib/mail-evidence");
     const { data, error } = await supabaseAdmin.from("mails").select("attachments").eq("id", params.mailId).maybeSingle();
     if (error) return new Response("读取文件信息失败", { status: 500 });

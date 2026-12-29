@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/remark-images/$imageId")({
     const staff = await currentStaff();
     if (!staff || staff.mustChangePassword) return new Response("请先登录", { status: 401 });
     if (!/^[0-9a-f-]{36}$/i.test(params.imageId)) return new Response("未找到图片", { status: 404 });
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = await (await import("@/lib/db.server")).getDb();
     const { EVIDENCE_BUCKET } = await import("@/lib/mail-evidence");
     const row = await supabaseAdmin.from("case_remark_images").select("name, content_type, storage_path").eq("id", params.imageId).maybeSingle();
     if (row.error) return new Response("读取图片失败", { status: 500 });

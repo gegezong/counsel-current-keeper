@@ -1,5 +1,5 @@
 import { getCookie, useSession } from "@tanstack/react-start/server";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { dataDir, getDb } from "./db.server";
 
 export interface Staff {
   id: string;
@@ -23,7 +23,10 @@ function sessionConfig() {
     password,
     name: COOKIE_NAME,
     maxAge: 60 * 60 * 12,
-    cookie: { sameSite: "none" as const, secure: true, httpOnly: true, partitioned: true, path: "/" },
+    // Self-hosted: a plain first-party cookie, sent over http only when the site address itself is http.
+    cookie: dataDir()
+      ? { sameSite: "lax" as const, secure: !(process.env["APP_BASE_URL"] ?? "").startsWith("http://"), httpOnly: true, path: "/" }
+      : { sameSite: "none" as const, secure: true, httpOnly: true, partitioned: true, path: "/" },
   };
 }
 
@@ -43,7 +46,8 @@ export async function currentStaff(): Promise<Staff | null> {
   const session = await useSession<SessionData>(sessionConfig());
   const { staffId, v } = session.data;
   if (!staffId) return null;
-  const { data, error } = await supabaseAdmin
+  const db = await getDb();
+  const { data, error } = await db
     .from("staff_accounts")
     .select("id, username, display_name, enabled, session_version, must_change_password")
     .eq("id", staffId)
