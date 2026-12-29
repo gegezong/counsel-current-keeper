@@ -1,12 +1,16 @@
-import { createFileRoute, Link, Outlet, redirect, useRouter } from "@tanstack/react-router";
-import { ManageAccountButton, SignOutButton } from "@lovable.dev/lovable-auth-js";
-import { BookText, Inbox, LogOut, Settings, UserCog } from "lucide-react";
-import { lovable } from "@/integrations/lovable-client";
+import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { BookText, Inbox, KeyRound, LogOut, Settings } from "lucide-react";
+import { signOut } from "@/lib/auth.functions";
 import { Seal } from "@/components/Seal";
 
+// The guard only protects the pages; every server function checks the session itself.
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ context }) => {
-    if (!context.session) throw redirect({ to: "/" });
+    if (!context.staff) throw redirect({ to: "/" });
+    if (context.staff.mustChangePassword) throw redirect({ to: "/change-password" });
+    return { staff: context.staff };
   },
   component: Shell,
 });
@@ -19,9 +23,17 @@ const nav = [
 
 function Shell() {
   const router = useRouter();
-  const { data: session } = lovable.auth.useSession();
-  const user = session?.user;
-  const label = user?.name ?? user?.email ?? "已登录";
+  const navigate = useNavigate();
+  const { staff } = Route.useRouteContext();
+  const label = staff.name || staff.username;
+  const leave = useServerFn(signOut);
+  const logout = useMutation({
+    mutationFn: () => leave(),
+    onSuccess: async () => {
+      await router.invalidate();
+      await navigate({ to: "/" });
+    },
+  });
 
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[232px_minmax(0,1fr)]">
@@ -48,49 +60,39 @@ function Shell() {
         </nav>
         <div className="mt-auto hidden border-t border-sidebar-border p-4 md:block">
           <div className="flex items-center gap-3">
-            {user?.image ? (
-              <img src={user.image} alt="" className="size-8 rounded-full" />
-            ) : (
-              <span className="flex size-8 items-center justify-center rounded-full bg-sidebar-accent text-sm">
-                {label.slice(0, 1)}
-              </span>
-            )}
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sm">
+              {label.slice(0, 1)}
+            </span>
             <p className="min-w-0 truncate text-sm">{label}</p>
           </div>
           <div className="mt-3 flex gap-2 text-xs">
-            <ManageAccountButton client={lovable.auth} locale="zh-CN">
-              <button className="flex items-center gap-1.5 rounded px-2 py-1.5 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-                <UserCog className="size-3.5" />
-                账号
-              </button>
-            </ManageAccountButton>
-            <SignOutButton
-              client={lovable.auth}
-              callbackURL="/"
-              onSignedOut={() => {
-                void router.invalidate();
-              }}
+            <Link
+              to="/change-password"
+              className="flex items-center gap-1.5 rounded px-2 py-1.5 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
-              <button className="flex items-center gap-1.5 rounded px-2 py-1.5 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-                <LogOut className="size-3.5" />
-                退出登录
-              </button>
-            </SignOutButton>
+              <KeyRound className="size-3.5" />
+              修改密码
+            </Link>
+            <button
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+              className="flex items-center gap-1.5 rounded px-2 py-1.5 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+              <LogOut className="size-3.5" />
+              退出登录
+            </button>
           </div>
         </div>
       </aside>
       <div className="min-w-0">
         <Outlet />
-        <div className="border-t px-6 py-4 md:hidden">
-          <SignOutButton
-            client={lovable.auth}
-            callbackURL="/"
-            onSignedOut={() => {
-              void router.invalidate();
-            }}
-          >
-            <button className="text-sm text-muted-foreground underline">退出登录（{label}）</button>
-          </SignOutButton>
+        <div className="flex flex-wrap gap-4 border-t px-6 py-4 text-sm text-muted-foreground md:hidden">
+          <Link to="/change-password" className="underline">
+            修改密码
+          </Link>
+          <button disabled={logout.isPending} onClick={() => logout.mutate()} className="underline">
+            退出登录（{label}）
+          </button>
         </div>
       </div>
     </div>

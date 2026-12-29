@@ -12,24 +12,6 @@ export function getAuth(): AuthServer {
       setup: AUTH_SETUP,
       trustRequestOrigin: true,
       errorURL: "/",
-      hooks: {
-        session: {
-          create: {
-            // Links an invited liaison's account to their row on the staff list, matched by invited email.
-            before: async ({ user }) => {
-              const email = user.email?.trim().toLowerCase();
-              if (!email) return;
-              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-              const { error } = await supabaseAdmin
-                .from("staff_members")
-                .update({ user_id: user.id })
-                .eq("email", email)
-                .is("user_id", null);
-              if (error) console.error("Could not link staff account", error);
-            },
-          },
-        },
-      },
     });
   }
   return instance;

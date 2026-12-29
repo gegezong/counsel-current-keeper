@@ -6,9 +6,7 @@
       "name": "tanstack_start_ts",
       "dependencies": {
         "@hookform/resolvers": "^5.2.2",
-        "@lovable.dev/ai-gateway": "^0.4.1",
         "@lovable.dev/lovable-auth-js": "^1.30.1",
-        "@lovableapis/identity": "^1.7.0",
         "@radix-ui/react-accordion": "^1.2.12",
         "@radix-ui/react-alert-dialog": "^1.1.15",
         "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -139,14 +137,6 @@
 
     "@babel/types": ["@babel/types@7.29.18", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.17", "@babel/helper-validator-identifier": "^7.29.17" } }, "sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg=="],
 
-    "@bufbuild/protobuf": ["@bufbuild/protobuf@2.17.0", "", {}, "sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw=="],
-
-    "@connectrpc/connect": ["@connectrpc/connect@2.4.2", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0" } }, "sha512-ohZcxVOCxUsBfb7j6odZFsJivykWRkqCQLv76tOlBp+3ni35SRiIqLcFZoUjB1NmzHLzuYNE5lzx5Q2Jg0QEqg=="],
-
-    "@connectrpc/connect-node": ["@connectrpc/connect-node@2.4.2", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0", "@connectrpc/connect": "2.4.2" } }, "sha512-8ZTsZQC19CuwoG/lLDtfmTU/xKq1aZ+KCA4zcI022A7id8e2TAaSFFEWUA7Y3UpYN0uDEVcnVf0+UwKtHE5oow=="],
-
-    "@connectrpc/connect-web": ["@connectrpc/connect-web@2.4.2", "", { "peerDependencies": { "@bufbuild/protobuf": "^2.7.0", "@connectrpc/connect": "2.4.2" } }, "sha512-HTWIF8yQkJJ0vK1bBNfVultO7dnmKkc3xuG6ByOhqtCld3BEfntAJzFDRInDEDgey3+kh1s/87EV8sfWCdWRjg=="],
-
     "@date-fns/tz": ["@date-fns/tz@1.5.0", "", {}, "sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
@@ -263,13 +253,9 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@lovable.dev/ai-gateway": ["@lovable.dev/ai-gateway@0.4.1", "", { "dependencies": { "ws": "^8.18.3" }, "bin": { "ai-gateway": "./dist/cli/index.js" } }, "sha512-nGUUHNuwwcOuKfWAwo715Kg+i/oU472X5M/kWwcW1FoJb+2mAiigN2BP9X6od+yW3xrlJuxu0fIeKCO6TLQH/Q=="],
-
     "@lovable.dev/lovable-auth-js": ["@lovable.dev/lovable-auth-js@1.34.0", "", { "dependencies": { "jose": "^6.2.2" }, "peerDependencies": { "@supabase/supabase-js": "^2.0.0", "@tanstack/react-start": "^1.0.0", "react": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["@supabase/supabase-js", "@tanstack/react-start"] }, "sha512-pqk9ugcfHFsqQf2jyQ42dRkNBdV+GP7kMT4QpUTfmpdxdyky5nICewVgii1wq/EtivCOuDs3q4MszoxH1ljgww=="],
 
     "@lovable.dev/vite-tanstack-config": ["@lovable.dev/vite-tanstack-config@2.31.0", "", { "dependencies": { "@tanstack/devtools-vite": "^0.8.1", "lightningcss": "^1.30.0" }, "peerDependencies": { "@tailwindcss/vite": ">=4.0.0", "@tanstack/react-start": ">=1.100.0", "@vitejs/plugin-react": ">=4.0.0", "nitro": ">=3.0.260603-beta", "vite": ">=5.0.0 <9.0.0", "vite-tsconfig-paths": ">=6.0.0" }, "optionalPeers": ["nitro"] }, "sha512-vIfccpO53mkQ/D8n1R3zs1imjJNye8Gv26r/UvKXD7WKLpo4BqGAXXUJ5kyl5iy7w1f3H35RT10PKeG4jNnLUw=="],
-
-    "@lovableapis/identity": ["@lovableapis/identity@1.8.2", "", { "dependencies": { "@bufbuild/protobuf": "^2.10.1", "@connectrpc/connect": "^2.0.0", "@connectrpc/connect-node": "^2.0.0", "@connectrpc/connect-web": "^2.0.0" } }, "sha512-dLeFvGOMOuQWgKejHVKYN52JoqzkDzRKHyzY7GAjV8ksBkQgcbcrh4Vx68ctu6M/pd3Cwk//L2PApwH097jCDg=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.0", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^2.0.0-alpha.3", "@emnapi/runtime": "^2.0.0-alpha.3" } }, "sha512-kDoONqMa+VnZ4vvvu/ZUurpJ4gkZU57e7g69qpNgWhYcZFPUHZM2CEMKm+cG6ufDVALbjMvfmMjFVqaK7uEMnA=="],
 

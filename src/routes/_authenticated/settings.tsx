@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { lovable } from "@/integrations/lovable-client";
 import { deleteLawyer, getSettings, saveLawyer, saveSettings } from "@/lib/desk.functions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -128,12 +127,11 @@ function LawyerDialog({ lawyer, onClose }: { lawyer: Lawyer | null; onClose: () 
 }
 
 function SettingsPage() {
-  const { data: session } = lovable.auth.useSession();
   const qc = useQueryClient();
   const fetchSettings = useServerFn(getSettings);
   const save = useServerFn(saveSettings);
   const remove = useServerFn(deleteLawyer);
-  const settings = useQuery({ queryKey: ["settings"], queryFn: () => fetchSettings(), enabled: !!session });
+  const settings = useQuery({ queryKey: ["settings"], queryFn: () => fetchSettings() });
   const [domains, setDomains] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Lawyer | "new" | null>(null);

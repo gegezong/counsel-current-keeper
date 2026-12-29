@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { analyzeMail } from "./ai.server";
 import { listAttachments, listInboxSince } from "./outlook.server";
 import {
   classifySender,
@@ -88,26 +87,11 @@ export async function runSync(db: Db): Promise<SyncResult> {
         ? (await listAttachments(msg.id)).filter((a) => !a.isInline).map((a) => ({ name: a.name, size: a.size }))
         : [];
 
-      let summary = bodyText.replace(/\s+/g, " ").slice(0, 80);
-      let category = "其他";
+      // Rules only: the summary is the start of the mail, and contact details are removed by redactLawyerInfo.
+      let summary = bodyText.replace(/\s+/g, " ").slice(0, 80) || cleanSubject;
+      const category = "其他";
       let note = "";
-      let redacted = redactLawyerInfo(bodyText, lawyer);
-      try {
-        const ai = await analyzeMail({
-          kind,
-          subject: cleanSubject,
-          body: bodyText,
-          lawyerName: "",
-          lawyerAliases: lawyer.aliases,
-        });
-        summary = ai.summary || summary;
-        category = ai.category;
-        if (kind === "employee_request" && !ai.relevant) note = "AI 判断这封邮件可能不是需要律师处理的事项，请确认是否忽略。";
-        if (kind === "lawyer_reply" && ai.redactedBody.trim()) redacted = redactLawyerInfo(ai.redactedBody, lawyer);
-      } catch (error) {
-        console.error("AI analysis failed", error);
-        note = "AI 暂时未能处理这封邮件，已按规则自动隐去联系方式，请人工核对内容。";
-      }
+      const redacted = redactLawyerInfo(bodyText, lawyer);
       if (kind === "lawyer_reply") summary = redactLawyerInfo(summary, lawyer);
 
       // Find the matter this mail belongs to: the case number in the subject, then the mail thread.

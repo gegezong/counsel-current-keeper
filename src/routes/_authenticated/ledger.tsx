@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Download, Pencil, Search } from "lucide-react";
 import { toast } from "sonner";
-import { lovable } from "@/integrations/lovable-client";
 import { exportLedger, getLedger, updateCaseInfo } from "@/lib/desk.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,7 +96,6 @@ function EditCaseDialog({ info, onClose }: { info: CaseInfo; onClose: () => void
 }
 
 function LedgerPage() {
-  const { data: session } = lovable.auth.useSession();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const q = search.q ?? "";
@@ -110,7 +108,6 @@ function LedgerPage() {
   const ledger = useQuery({
     queryKey: ["ledger", q, page],
     queryFn: () => fetchLedger({ data: { q, page } }),
-    enabled: !!session,
   });
   const total = ledger.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / (ledger.data?.pageSize ?? 30)));

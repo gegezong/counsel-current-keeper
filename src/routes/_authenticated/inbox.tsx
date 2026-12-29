@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
-import { lovable } from "@/integrations/lovable-client";
 import { approveMail, assignCase, getQueue, skipMail, syncMailbox } from "@/lib/desk.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,11 +21,10 @@ type Queue = Awaited<ReturnType<typeof getQueue>>;
 type QueueMail = Queue["mails"][number];
 
 function InboxPage() {
-  const { data: session } = lovable.auth.useSession();
   const fetchQueue = useServerFn(getQueue);
   const sync = useServerFn(syncMailbox);
   const qc = useQueryClient();
-  const queue = useQuery({ queryKey: ["queue"], queryFn: () => fetchQueue(), enabled: !!session });
+  const queue = useQuery({ queryKey: ["queue"], queryFn: () => fetchQueue() });
 
   const syncMutation = useMutation({
     mutationFn: () => sync(),
@@ -153,7 +151,7 @@ function MailCard({ mail, openCases }: { mail: QueueMail; openCases: Queue["open
           </p>
           {mail.ai_summary && (
             <p className="rounded-md bg-accent px-3 py-2 text-sm leading-6">
-              <span className="font-medium">AI 摘要：</span>
+              <span className="font-medium">内容摘要：</span>
               {mail.ai_summary}
             </p>
           )}

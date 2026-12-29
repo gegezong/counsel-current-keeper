@@ -30,12 +30,14 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Access: sign-up is off; RLS on every table is `to authenticated using (is_staff())`, backed by `staff_members` (written only by the service-role client in `staff.functions.ts` and the sign-in hook in `auth.server.ts`). Server functions that touch no table call `requireStaff` first. Why: project editors are auto-signed-in to the preview, so "signed in" alone is not "staff".
+- Sign-in: the user left Lovable Auth for the app's own username + password accounts (`staff_accounts`, scrypt hashes, encrypted cookie session in `staff-session.server.ts`, attempt limits in `staff-accounts.server.ts`). Do not move sign-in back to Lovable Auth; its generated files and `/api/auth` stay in place unused. DingTalk sign-in is planned later beside a local admin. Why: the app must end up self-hosted on the company's server.
+- Access: every table is closed to `anon` and `authenticated`; data is read and written only in server functions behind `requireStaffSession` (`src/lib/staff-auth.ts`), which checks the session and hands out the service-role client. Never use `requireSupabaseAuth` or browser-side table queries.
+- First admin: username `admin`, created once at first sign-in from the `ADMIN_INITIAL_PASSWORD` secret when `staff_accounts` is empty; never seed passwords. New and reset accounts get a one-time random password that must be changed at first sign-in.
 - Outbound mail goes only through `approveMail` in `src/lib/desk.functions.ts`; the cron route `/api/public/hooks/sync-mail` only ingests and drafts, never sends. Why: every send needs a human confirmation.
 - Mail is forwarded with Graph `createForward` + body replacement (`src/lib/outlook.server.ts`) so attachments carry over and no quoted original leaks.
 - Redaction and sender rules are pure functions in `src/lib/redact.ts`, tested in `src/test/redact.test.ts`; `approveMail` re-checks leaks server-side.
-- AI calls use `@lovable.dev/ai-gateway` `streamResponse` in `src/lib/ai.server.ts`; regenerate types with `bunx ai-gateway generate --model <slug>` when changing models.
+- No AI: summaries and redaction are rule-based only (`redact.ts`); do not add model calls unless the user asks. Why: the user wants no AI cost.
 - Lawyers live in the `lawyers` table (many, one default); redaction and leak checks always use `combineLawyers` over the whole list, never a single lawyer. Why: any listed lawyer's contact details must stay hidden from employees.
 
-- Staff account management uses the Lovable Identity API in `identity.server.ts` through `staff.functions.ts`: inviting adds the email to `staff_members`, disabling removes the row and revokes sessions; staff cannot disable themselves. Why: multiple liaison staff share one Outlook connection without a separate role system.
+- Staff management (`staff.functions.ts`): any liaison can add, rename, reset the password of, disable or enable other accounts; disabling or resetting raises `session_version` to end open logins; staff cannot disable themselves.
 - The liaison mailbox is whichever account the linked Outlook connection authorised; the app only reads its address (`getMailboxAddress`) and never stores or edits it.

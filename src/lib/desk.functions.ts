@@ -1,9 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireStaffSession } from "./staff-auth";
 import { combineLawyers, composeEmployeeBody, findLawyerLeaks, textToHtml } from "./redact";
 import { forwardWithNewBody, getMailboxAddress } from "./outlook.server";
-import { requireStaff } from "./staff-access.server";
 import { recomputeCaseStatus, runSync } from "./sync.server";
 
 const MAIL_COLUMNS =
@@ -26,7 +25,7 @@ function toAttachments(value: unknown): AttachmentMeta[] {
 }
 
 export const getQueue = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .handler(async ({ context }) => {
     const [lawyerCount, mails, settings, openCases] = await Promise.all([
       context.supabase.from("lawyers").select("id", { count: "exact", head: true }),
@@ -61,7 +60,7 @@ function cleanQuery(q: string): string {
 }
 
 export const getLedger = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) => z.object({ q: z.string().max(100).default(""), page: z.number().int().min(1).default(1) }).parse(d))
   .handler(async ({ data, context }) => {
     const q = cleanQuery(data.q);
@@ -82,7 +81,7 @@ export const getLedger = createServerFn({ method: "GET" })
   });
 
 export const exportLedger = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .handler(async ({ context }) => {
     const all: Array<{
       case_no: string;
@@ -141,7 +140,7 @@ export const exportLedger = createServerFn({ method: "GET" })
   });
 
 export const getCase = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [c, mails] = await Promise.all([
@@ -156,7 +155,7 @@ export const getCase = createServerFn({ method: "GET" })
   });
 
 export const closeCase = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) => z.object({ id: z.string().uuid(), closed: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
@@ -169,7 +168,7 @@ export const closeCase = createServerFn({ method: "POST" })
   });
 
 export const updateCaseInfo = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) =>
     z
       .object({
@@ -189,7 +188,7 @@ export const updateCaseInfo = createServerFn({ method: "POST" })
   });
 
 export const getSettings = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .handler(async ({ context }) => {
     const [settings, lawyers] = await Promise.all([
       context.supabase.from("app_settings").select("internal_domains, last_synced_at, last_sync_error").eq("id", 1).single(),
@@ -206,7 +205,7 @@ export const getSettings = createServerFn({ method: "GET" })
 const listOf = (item: z.ZodString) => z.array(item).max(20);
 
 export const saveSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) =>
     z
       .object({
@@ -231,7 +230,7 @@ export const saveSettings = createServerFn({ method: "POST" })
   });
 
 export const saveLawyer = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) =>
     z
       .object({
@@ -260,7 +259,7 @@ export const saveLawyer = createServerFn({ method: "POST" })
   });
 
 export const deleteLawyer = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("lawyers").delete().eq("id", data.id);
@@ -269,17 +268,15 @@ export const deleteLawyer = createServerFn({ method: "POST" })
   });
 
 export const syncMailbox = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .handler(async ({ context }) => {
-    await requireStaff(context.supabase);
     return runSync(context.supabase);
   });
 
 /** Which Outlook mailbox the app is connected to. The mailbox itself is chosen by the Outlook connection, not stored here. */
 export const getMailbox = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await requireStaff(context.supabase);
+  .middleware([requireStaffSession])
+  .handler(async () => {
     try {
       return { connected: true, address: await getMailboxAddress() };
     } catch (error) {
@@ -289,7 +286,7 @@ export const getMailbox = createServerFn({ method: "GET" })
   });
 
 export const assignCase = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) => z.object({ mailId: z.string().uuid(), caseId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [mail, c] = await Promise.all([
@@ -320,7 +317,7 @@ export const assignCase = createServerFn({ method: "POST" })
   });
 
 export const skipMail = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
@@ -336,7 +333,7 @@ export const skipMail = createServerFn({ method: "POST" })
   });
 
 export const approveMail = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireStaffSession])
   .inputValidator((d) =>
     z
       .object({

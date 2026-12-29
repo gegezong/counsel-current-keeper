@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft } from "lucide-react";
-import { lovable } from "@/integrations/lovable-client";
 import { closeCase, getCase } from "@/lib/desk.functions";
 import { Button } from "@/components/ui/button";
 import { DirectionBadge, Files, PageHeader, StatusBadge, forwardLabel, formatTime } from "@/components/desk";
@@ -14,11 +13,10 @@ export const Route = createFileRoute("/_authenticated/cases/$caseId")({
 
 function CasePage() {
   const { caseId } = Route.useParams();
-  const { data: session } = lovable.auth.useSession();
   const qc = useQueryClient();
   const fetchCase = useServerFn(getCase);
   const close = useServerFn(closeCase);
-  const query = useQuery({ queryKey: ["case", caseId], queryFn: () => fetchCase({ data: { id: caseId } }), enabled: !!session });
+  const query = useQuery({ queryKey: ["case", caseId], queryFn: () => fetchCase({ data: { id: caseId } }) });
   const toggle = useMutation({
     mutationFn: (closed: boolean) => close({ data: { id: caseId, closed } }),
     onSuccess: () => {

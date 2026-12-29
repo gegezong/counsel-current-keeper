@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Mail, RefreshCw } from "lucide-react";
-import { lovable } from "@/integrations/lovable-client";
 import { getMailbox } from "@/lib/desk.functions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,9 +15,8 @@ const STEPS = [
 ];
 
 export function MailboxSettings({ lastSyncedAt }: { lastSyncedAt: string | null }) {
-  const { data: session } = lovable.auth.useSession();
   const fetchMailbox = useServerFn(getMailbox);
-  const mailbox = useQuery({ queryKey: ["mailbox"], queryFn: () => fetchMailbox(), enabled: !!session });
+  const mailbox = useQuery({ queryKey: ["mailbox"], queryFn: () => fetchMailbox() });
   const [open, setOpen] = useState(false);
   const info = mailbox.data;
 

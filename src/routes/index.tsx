@@ -1,22 +1,17 @@
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { SignInButton } from "@lovable.dev/lovable-auth-js";
+import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowRight, FileSpreadsheet, MailCheck, ShieldCheck } from "lucide-react";
-import { lovable } from "@/integrations/lovable-client";
+import { signIn } from "@/lib/auth.functions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Seal } from "@/components/Seal";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): { error?: string; error_description?: string } => {
-    const error = s["error"];
-    const description = s["error_description"];
-    return {
-      ...(typeof error === "string" ? { error } : {}),
-      ...(typeof description === "string" ? { error_description: description } : {}),
-    };
-  },
   beforeLoad: ({ context }) => {
-    if (context.session) throw redirect({ to: "/inbox" });
+    if (context.staff) throw redirect({ to: context.staff.mustChangePassword ? "/change-password" : "/inbox" });
   },
   head: () => ({
     meta: [
@@ -39,13 +34,24 @@ const steps = [
 
 function Landing() {
   const router = useRouter();
-  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const submit = useServerFn(signIn);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const failed = search.error
-    ? search.error === "access_denied"
-      ? "该账号没有访问权限，请联系管理员邀请。"
-      : (search.error_description ?? "登录未完成，请重试。")
-    : null;
+  const login = useMutation({
+    mutationFn: () => submit({ data: { username, password } }),
+    onSuccess: async (result) => {
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      await router.invalidate();
+      await navigate({ to: "/inbox" });
+    },
+    onError: () => setError("登录失败，请稍后重试。"),
+  });
 
   return (
     <main className="min-h-screen bg-background">
@@ -63,29 +69,48 @@ function Landing() {
           <p className="mt-6 max-w-lg text-base leading-8 text-muted-foreground">
             公司与法律顾问之间的每一封往来邮件，都由系统自动整理成待发草稿并记入台账。对接人只需看一眼，点一下“确认发送”。
           </p>
-          <div className="mt-10 flex flex-col items-start gap-3">
-            <SignInButton
-              client={lovable.auth}
-              callbackURL="/inbox"
-              errorCallbackURL="/"
-              locale="zh-CN"
-              onSignedIn={() => {
-                void router.invalidate();
-              }}
-              onError={(e) => setError(e instanceof Error ? e.message : "登录失败，请重试")}
-            >
-              <Button size="lg" className="h-12 gap-2 px-7 text-base">
-                登录进入工作台
-                <ArrowRight className="size-4" />
-              </Button>
-            </SignInButton>
-            {(error ?? failed) && (
+          <form
+            className="mt-10 max-w-sm space-y-4 rounded-lg border bg-card p-6 shadow-paper"
+            onSubmit={(e) => {
+              e.preventDefault();
+              login.mutate();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="login-username">登录账号</Label>
+              <Input
+                id="login-username"
+                autoComplete="username"
+                autoCapitalize="none"
+                required
+                maxLength={40}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="login-password">密码</Label>
+              <Input
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={200}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            {error && (
               <p role="alert" className="text-sm text-destructive">
-                {error ?? failed}
+                {error}
               </p>
             )}
-            <p className="text-xs text-muted-foreground">仅限受邀的法务对接人员登录。</p>
-          </div>
+            <Button type="submit" size="lg" className="h-11 w-full gap-2 text-base" disabled={login.isPending}>
+              {login.isPending ? "登录中…" : "登录进入工作台"}
+              <ArrowRight className="size-4" />
+            </Button>
+            <p className="text-xs leading-5 text-muted-foreground">仅限法务对接人员登录。忘记密码请联系其他对接人重置。</p>
+          </form>
         </section>
         <section className="space-y-4">
           {steps.map((s, i) => (

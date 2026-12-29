@@ -29,6 +29,13 @@
       "when": 1798523832756,
       "tag": "0003_restrict_tables_to_staff_members",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798528846352,
+      "tag": "0004_local_staff_accounts",
+      "breakpoints": true
     }
   ]
 }

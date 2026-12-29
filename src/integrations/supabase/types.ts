@@ -221,6 +221,59 @@ export type Database = {
           },
         ]
       }
+      sign_in_attempts: {
+        Row: {
+          attempts: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts: number
+          key: string
+          window_start?: string
+        }
+        Update: {
+          attempts?: number
+          key?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      staff_accounts: {
+        Row: {
+          created_at: string
+          display_name: string
+          enabled: boolean
+          id: string
+          must_change_password: boolean
+          password_hash: string
+          session_version: number
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name?: string
+          enabled?: boolean
+          id?: string
+          must_change_password?: boolean
+          password_hash: string
+          session_version?: number
+          username: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          enabled?: boolean
+          id?: string
+          must_change_password?: boolean
+          password_hash?: string
+          session_version?: number
+          username?: string
+        }
+        Relationships: []
+      }
       staff_members: {
         Row: {
           created_at: string
@@ -249,6 +302,11 @@ export type Database = {
     }
     Functions: {
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
+      return_sign_in_attempt: { Args: { _key: string }; Returns: undefined }
+      take_sign_in_attempt: {
+        Args: { _key: string; _limit: number; _window: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
