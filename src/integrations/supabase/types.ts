@@ -51,6 +51,48 @@ export type Database = {
         }
         Relationships: []
       }
+      case_remark_images: {
+        Row: {
+          case_id: string
+          content_type: string
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          size: number
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_id: string
+          content_type: string
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          size: number
+          storage_path: string
+        }
+        Update: {
+          case_id?: string
+          content_type?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          size?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "case_remark_images_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cases: {
         Row: {
           branch: string

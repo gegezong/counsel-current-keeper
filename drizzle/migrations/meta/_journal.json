@@ -43,6 +43,13 @@
       "when": 1798532280921,
       "tag": "0005_mail_evidence_recipients",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798534542135,
+      "tag": "0006_case_remark_images",
+      "breakpoints": true
     }
   ]
 }

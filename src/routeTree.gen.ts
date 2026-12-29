@@ -17,6 +17,7 @@ import { Route as AuthenticatedLedgerRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedCasesCaseIdRouteImport } from './routes/_authenticated/cases.$caseId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiRemarkImagesImageIdRouteImport } from './routes/api/remark-images/$imageId'
 import { Route as ApiEvidenceMailIdAttachmentIdRouteImport } from './routes/api/evidence/$mailId.$attachmentId'
 import { Route as ApiPublicHooksSyncMailRouteImport } from './routes/api/public/hooks/sync-mail'
 
@@ -60,6 +61,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRemarkImagesImageIdRoute = ApiRemarkImagesImageIdRouteImport.update({
+  id: '/api/remark-images/$imageId',
+  path: '/api/remark-images/$imageId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiEvidenceMailIdAttachmentIdRoute =
   ApiEvidenceMailIdAttachmentIdRouteImport.update({
     id: '/api/evidence/$mailId/$attachmentId',
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/cases/$caseId': typeof AuthenticatedCasesCaseIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/remark-images/$imageId': typeof ApiRemarkImagesImageIdRoute
   '/api/evidence/$mailId/$attachmentId': typeof ApiEvidenceMailIdAttachmentIdRoute
   '/api/public/hooks/sync-mail': typeof ApiPublicHooksSyncMailRoute
 }
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/cases/$caseId': typeof AuthenticatedCasesCaseIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/remark-images/$imageId': typeof ApiRemarkImagesImageIdRoute
   '/api/evidence/$mailId/$attachmentId': typeof ApiEvidenceMailIdAttachmentIdRoute
   '/api/public/hooks/sync-mail': typeof ApiPublicHooksSyncMailRoute
 }
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/cases/$caseId': typeof AuthenticatedCasesCaseIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/remark-images/$imageId': typeof ApiRemarkImagesImageIdRoute
   '/api/evidence/$mailId/$attachmentId': typeof ApiEvidenceMailIdAttachmentIdRoute
   '/api/public/hooks/sync-mail': typeof ApiPublicHooksSyncMailRoute
 }
@@ -117,6 +126,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/cases/$caseId'
     | '/api/auth/$'
+    | '/api/remark-images/$imageId'
     | '/api/evidence/$mailId/$attachmentId'
     | '/api/public/hooks/sync-mail'
   fileRoutesByTo: FileRoutesByTo
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/cases/$caseId'
     | '/api/auth/$'
+    | '/api/remark-images/$imageId'
     | '/api/evidence/$mailId/$attachmentId'
     | '/api/public/hooks/sync-mail'
   id:
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/cases/$caseId'
     | '/api/auth/$'
+    | '/api/remark-images/$imageId'
     | '/api/evidence/$mailId/$attachmentId'
     | '/api/public/hooks/sync-mail'
   fileRoutesById: FileRoutesById
@@ -149,6 +161,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ChangePasswordRoute: typeof ChangePasswordRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiRemarkImagesImageIdRoute: typeof ApiRemarkImagesImageIdRoute
   ApiEvidenceMailIdAttachmentIdRoute: typeof ApiEvidenceMailIdAttachmentIdRoute
   ApiPublicHooksSyncMailRoute: typeof ApiPublicHooksSyncMailRoute
 }
@@ -211,6 +224,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/remark-images/$imageId': {
+      id: '/api/remark-images/$imageId'
+      path: '/api/remark-images/$imageId'
+      fullPath: '/api/remark-images/$imageId'
+      preLoaderRoute: typeof ApiRemarkImagesImageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/evidence/$mailId/$attachmentId': {
       id: '/api/evidence/$mailId/$attachmentId'
       path: '/api/evidence/$mailId/$attachmentId'
@@ -250,6 +270,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ChangePasswordRoute: ChangePasswordRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiRemarkImagesImageIdRoute: ApiRemarkImagesImageIdRoute,
   ApiEvidenceMailIdAttachmentIdRoute: ApiEvidenceMailIdAttachmentIdRoute,
   ApiPublicHooksSyncMailRoute: ApiPublicHooksSyncMailRoute,
 }

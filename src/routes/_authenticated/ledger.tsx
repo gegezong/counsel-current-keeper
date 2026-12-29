@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Download, Pencil, Mail, ArrowRight } from "lucide-react";
+import { Download, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { exportLedger, getLedger, updateCaseInfo } from "@/lib/desk.functions";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DirectionBadge, PageHeader, StatusBadge, forwardLabel, formatDay, formatTime } from "@/components/desk";
+import { DirectionBadge, PageHeader, StatusBadge, forwardLabel, formatDate, formatTime } from "@/components/desk";
+import { RemarkImages } from "@/components/RemarkImages";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { LedgerFilters } from "@/components/LedgerFilters";
 import { ledgerFiltersSchema, type LedgerFilters as Filters } from "@/lib/ledger-filters";
 
@@ -63,7 +65,7 @@ function EditCaseDialog({ info, onClose }: { info: CaseInfo; onClose: () => void
   });
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>编辑台账信息</DialogTitle>
           <DialogDescription>事项 {info.case_no}。分公司和部门填过一次后，同一位咨询人下次来信会自动带出。</DialogDescription>
@@ -93,6 +95,7 @@ function EditCaseDialog({ info, onClose }: { info: CaseInfo; onClose: () => void
             <Label htmlFor="case-remark">备注</Label>
             <Textarea id="case-remark" maxLength={500} rows={3} value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} placeholder="例如：1月16日已回复" />
           </div>
+          <RemarkImages caseId={info.id} editable />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               取消
@@ -141,7 +144,7 @@ function LedgerPage() {
             r.department,
             r.requester,
             r.requester_email,
-            r.consult_date ? formatDay(r.consult_date) : "",
+            r.consult_date ? formatDate(r.consult_date) : "",
             `邮件：${r.subject}`,
             r.consult_lawyer,
             r.remark,
@@ -195,27 +198,26 @@ function LedgerPage() {
         }} onReset={() => void navigate({ to: ".", search: {} })} />
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium">{filtered ? "筛选结果" : "全部记录"}<span className="ml-2 rounded-full bg-secondary px-2.5 py-0.5 text-xs tabular-nums text-secondary-foreground">{total} 条</span></p>
-          <p className="text-xs text-muted-foreground">左右滑动查看完整台账 · 右侧可随时编辑</p>
+          <p className="text-xs text-muted-foreground">按邮件接收时间排列 · 悬浮姓名查看邮箱 · 右侧编辑固定</p>
         </div>
         {ledger.isError && <p className="text-sm text-destructive">加载失败，请刷新页面重试。</p>}
-        <div className="ledger-table overflow-hidden rounded-xl border bg-card shadow-paper">
+        <TooltipProvider delayDuration={150}><div className="ledger-table overflow-hidden rounded-xl border bg-card shadow-paper">
           <Table aria-label="沟通台账记录">
             <TableHeader className="bg-secondary/70 [&_th]:h-12 [&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:font-medium [&_th]:text-foreground">
               <TableRow>
-                <TableHead className="whitespace-nowrap">时间</TableHead>
+                <TableHead className="whitespace-nowrap">邮件接收时间</TableHead>
                 <TableHead className="whitespace-nowrap">事项编号</TableHead>
-                <TableHead className="min-w-32">方向</TableHead>
+                <TableHead className="min-w-28">方向</TableHead>
                 <TableHead className="whitespace-nowrap">分公司</TableHead>
                 <TableHead className="whitespace-nowrap">部门</TableHead>
-                <TableHead className="min-w-56">咨询人</TableHead>
-                <TableHead className="min-w-72">沟通邮箱</TableHead>
+                <TableHead className="min-w-24">咨询人</TableHead>
+                <TableHead className="min-w-24">状态</TableHead>
                 <TableHead className="whitespace-nowrap">咨询日期</TableHead>
-                <TableHead className="min-w-80">咨询方式</TableHead>
+                <TableHead className="w-56 min-w-56">咨询方式</TableHead>
                 <TableHead className="whitespace-nowrap">咨询律师</TableHead>
                 <TableHead className="min-w-40">备注</TableHead>
                 <TableHead className="min-w-40">文件</TableHead>
-                <TableHead className="min-w-24">状态</TableHead>
-                <TableHead className="ledger-operation sticky right-0 z-20 min-w-24 bg-secondary text-center">操作</TableHead>
+                <TableHead className="ledger-operation sticky right-0 z-20 bg-secondary text-center">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="[&_td]:px-4 [&_td]:py-4 [&_td]:align-top">
@@ -236,31 +238,24 @@ function LedgerPage() {
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{m.cases?.branch || "—"}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{m.cases?.department || "—"}</TableCell>
-                  <TableCell>
-                    <p className="whitespace-nowrap text-sm font-medium">{m.cases?.requester_name ?? (m.kind === "lawyer_reply" ? "—" : m.from_name)}</p>
-                    <p className="mt-1 whitespace-nowrap text-xs text-muted-foreground">{m.cases?.requester_email || (m.kind === "employee_request" ? m.from_email : "—")}</p>
+                  <TableCell className="max-w-32">
+                    <Tooltip><TooltipTrigger asChild><button type="button" className="max-w-28 truncate rounded text-left text-sm font-medium underline decoration-dotted decoration-muted-foreground/40 underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">{m.cases?.requester_name || (m.kind === "lawyer_reply" ? "—" : m.from_name) || "未提供姓名"}</button></TooltipTrigger><TooltipContent>{m.cases?.requester_email || (m.kind === "employee_request" ? m.from_email : "未记录邮箱")}</TooltipContent></Tooltip>
                   </TableCell>
-                  <TableCell className="text-xs">
-                    <div className="flex items-start gap-1.5"><Mail className="mt-0.5 size-3 shrink-0 text-muted-foreground" /><span className="whitespace-nowrap"><span className="text-muted-foreground">发件：</span>{m.from_email || "—"}</span></div>
-                    <div className="mt-2 flex items-start gap-1.5"><ArrowRight className="mt-0.5 size-3 shrink-0 text-muted-foreground" /><span><span className="text-muted-foreground">转发至：</span>{m.forward_to.length ? m.forward_to.map((email) => <span key={email} className="block whitespace-nowrap">{email}</span>) : "待指定"}</span></div>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{formatDay(m.cases?.created_at)}</TableCell>
+                  <TableCell><StatusBadge status={forwardLabel(m.forward_status)} /></TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{formatDate(m.cases?.created_at)}</TableCell>
                   <TableCell>
-                    <p className="text-sm font-medium">邮件：{m.cases?.subject ?? m.subject}</p>
-                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground" title={m.ai_summary}>{m.ai_summary}</p>
+                    <p className="max-w-56 line-clamp-2 text-sm font-medium" title={m.cases?.subject ?? m.subject}>邮件：{m.cases?.subject ?? m.subject}</p>
+                    <p className="mt-1 max-w-56 line-clamp-2 text-xs leading-5 text-muted-foreground" title={m.ai_summary}>{m.ai_summary}</p>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{m.cases?.consult_lawyer || "—"}</TableCell>
                   <TableCell className="text-sm">{m.cases?.remark || "—"}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{m.attachments.map((a) => a.name).join("、") || "—"}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={forwardLabel(m.forward_status)} />
-                  </TableCell>
-                  <TableCell className="ledger-operation sticky right-0 z-10 min-w-24 bg-card text-center group-hover:bg-muted">
+                  <TableCell className="ledger-operation sticky right-0 z-10 bg-card text-center group-hover:bg-muted">
                     {m.cases && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="whitespace-nowrap gap-1.5 text-primary"
+                        className="h-8 whitespace-nowrap gap-1 rounded-md px-2 text-xs text-primary hover:bg-accent"
                         onClick={() => {
                           const c = m.cases;
                           if (c) setEditing({ id: c.id, case_no: c.case_no, branch: c.branch, department: c.department, consult_lawyer: c.consult_lawyer, remark: c.remark });
@@ -273,17 +268,17 @@ function LedgerPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {ledger.isPending && <TableRow><TableCell colSpan={14} className="py-14 text-center text-muted-foreground">正在加载台账…</TableCell></TableRow>}
+              {ledger.isPending && <TableRow><TableCell colSpan={13} className="py-14 text-center text-muted-foreground">正在加载台账…</TableCell></TableRow>}
               {ledger.data && ledger.data.rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={14} className="py-14 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={13} className="py-14 text-center text-sm text-muted-foreground">
                     {filtered ? "没有找到匹配的记录，请调整筛选条件" : "还没有往来记录。同步邮箱后，每封邮件都会自动记在这里。"}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        </div>
+        </div></TooltipProvider>
         {editing && <EditCaseDialog key={editing.id} info={editing} onClose={() => setEditing(null)} />}
         {pages > 1 && (
           <div className="flex items-center justify-end gap-3 text-sm">

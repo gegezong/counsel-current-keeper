@@ -5,6 +5,7 @@ import { ArrowLeft, Download, Paperclip, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { archiveCaseEvidence, closeCase, getCase } from "@/lib/desk.functions";
 import { canPreview } from "@/lib/mail-evidence";
+import { RemarkImages } from "@/components/RemarkImages";
 import { Button } from "@/components/ui/button";
 import { DirectionBadge, PageHeader, StatusBadge, forwardLabel, formatTime } from "@/components/desk";
 
@@ -58,6 +59,7 @@ function CasePage() {
           </div>
           <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">姓名以已存台账和邮件发件信息为准；原始联系方式仅供法务对接人追踪，不会加入发给员工的内容。</p>
         </section>}
+        {c && <section className="space-y-4 rounded-xl border bg-card p-5"><h2 className="font-serif text-lg font-semibold">台账备注</h2><p className="whitespace-pre-wrap text-sm leading-6">{c.remark || "暂无文字备注"}</p><RemarkImages caseId={c.id} /></section>}
         {c && <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-serif text-lg font-semibold">沟通证据记录 <span className="text-sm font-normal text-muted-foreground">{mails.length} 封邮件</span></h2><p className="mt-1 text-xs text-muted-foreground">保留原始正文、收发信息及文件；旧邮件可重新检查并补存。</p></div>
           <Button variant="outline" disabled={saveEvidence.isPending || mails.length === 0} onClick={() => saveEvidence.mutate()}><ShieldCheck className="mr-2 size-4" />{saveEvidence.isPending ? "正在检查并保存…" : "补存 / 重试邮件文件"}</Button>

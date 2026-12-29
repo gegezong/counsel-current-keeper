@@ -187,5 +187,8 @@
 }
 .ledger-table .ledger-operation {
   border-left: 1px solid var(--border);
-  box-shadow: -8px 0 12px -10px var(--muted-foreground);
+  width: 76px;
+  min-width: 76px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
