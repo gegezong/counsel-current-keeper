@@ -4,6 +4,7 @@ import { requireStaffSession } from "./staff-auth";
 import { combineLawyers, composeEmployeeBody, findLawyerLeaks, textToHtml } from "./redact";
 import { forwardWithNewBody, getMailboxAddress } from "./outlook.server";
 import { recomputeCaseStatus, runSync } from "./sync.server";
+import { evidenceFiles, mailAddresses } from "./mail-evidence";
 import { applyLedgerFilters, ledgerFiltersSchema } from "./ledger-filters";
 
 const MAIL_COLUMNS =
@@ -144,12 +145,13 @@ export const getCase = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const [c, mails] = await Promise.all([
       context.supabase.from("cases").select("*").eq("id", data.id).maybeSingle(),
-      context.supabase.from("mails").select(MAIL_COLUMNS).eq("case_id", data.id).order("received_at", { ascending: true }),
+      context.supabase.from("mails").select(`${MAIL_COLUMNS}, original_to, original_cc, evidence_checked_at`).eq("case_id", data.id).order("received_at", { ascending: true }),
     ]);
     if (c.error) throw new Error(c.error.message);
+    if (mails.error) throw new Error(mails.error.message);
     return {
       case: c.data,
-      mails: (mails.data ?? []).map((m) => ({ ...m, attachments: toAttachments(m.attachments) })),
+      mails: (mails.data ?? []).map((m) => ({ ...m, attachments: evidenceFiles(m.attachments), originalTo: mailAddresses(m.original_to), originalCc: mailAddresses(m.original_cc) })),
     };
   });
 
@@ -398,4 +400,23 @@ export const approveMail = createServerFn({ method: "POST" })
       await db.from("mails").update({ forward_status: "pending", forward_error: message }).eq("id", data.id);
       return { ok: false, error: "发送失败，邮件未发出，请稍后重试" };
     }
+  });
+
+export const archiveCaseEvidence = createServerFn({ method: "POST" })
+  .middleware([requireStaffSession])
+  .inputValidator((d) => z.object({ id: z.string().uuid(), mailId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { archiveAttachments } = await import("./mail-evidence.server");
+    const { getOriginalMessage } = await import("./outlook.server");
+    const { data: rows, error } = await context.supabase.from("mails").select("id, source_message_id, attachments").eq("case_id", data.id).eq("id", data.mailId).limit(1);
+    if (error) throw new Error(error.message);
+    let failed = 0;
+    for (const m of rows ?? []) {
+      const original = await getOriginalMessage(m.source_message_id);
+      const attachments = await archiveAttachments(context.supabase, m.source_message_id, m.attachments);
+      failed += attachments.filter((a) => a.error).length;
+      const { error: updateError } = await context.supabase.from("mails").update({ attachments, original_to: JSON.parse(JSON.stringify(original.toRecipients ?? [])), original_cc: JSON.parse(JSON.stringify(original.ccRecipients ?? [])), evidence_checked_at: new Date().toISOString() }).eq("id", m.id);
+      if (updateError) throw new Error(updateError.message);
+    }
+    return { checked: rows?.length ?? 0, failed };
   });

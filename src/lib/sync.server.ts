@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { listAttachments, listInboxSince } from "./outlook.server";
+import { listInboxSince } from "./outlook.server";
 import {
   classifySender,
   combineLawyers,
@@ -10,6 +10,8 @@ import {
   redactLawyerInfo,
   stripSubjectPrefixes,
 } from "./redact";
+
+import { archiveAttachments } from "./mail-evidence.server";
 
 type Db = SupabaseClient<Database>;
 
@@ -83,9 +85,7 @@ export async function runSync(db: Db): Promise<SyncResult> {
       const cleanSubject = stripSubjectPrefixes(rawSubject);
       const unique = (msg.uniqueBody?.content ?? "").trim();
       const bodyText = (unique || (msg.body?.content ?? "").trim()).slice(0, 20000);
-      const attachments = msg.hasAttachments
-        ? (await listAttachments(msg.id)).filter((a) => !a.isInline).map((a) => ({ name: a.name, size: a.size }))
-        : [];
+      const attachments = await archiveAttachments(db, msg.id);
 
       // Rules only: the summary is the start of the mail, and contact details are removed by redactLawyerInfo.
       let summary = bodyText.replace(/\s+/g, " ").slice(0, 80) || cleanSubject;
@@ -183,11 +183,14 @@ export async function runSync(db: Db): Promise<SyncResult> {
         kind,
         source_message_id: msg.id,
         conversation_id: msg.conversationId ?? null,
+        original_to: JSON.parse(JSON.stringify(msg.toRecipients ?? [])),
+        original_cc: JSON.parse(JSON.stringify(msg.ccRecipients ?? [])),
+        evidence_checked_at: new Date().toISOString(),
         from_name: fromName,
         from_email: fromEmail,
         received_at: msg.receivedDateTime,
         subject: rawSubject,
-        body_text: bodyText,
+        body_text: (msg.body?.content ?? unique).trim(),
         attachments,
         ai_summary: summary,
         ai_note: note,

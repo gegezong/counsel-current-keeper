@@ -17,6 +17,7 @@ import { Route as AuthenticatedLedgerRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedCasesCaseIdRouteImport } from './routes/_authenticated/cases.$caseId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiEvidenceMailIdAttachmentIdRouteImport } from './routes/api/evidence/$mailId.$attachmentId'
 import { Route as ApiPublicHooksSyncMailRouteImport } from './routes/api/public/hooks/sync-mail'
 
 const IndexRoute = IndexRouteImport.update({
@@ -59,6 +60,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEvidenceMailIdAttachmentIdRoute =
+  ApiEvidenceMailIdAttachmentIdRouteImport.update({
+    id: '/api/evidence/$mailId/$attachmentId',
+    path: '/api/evidence/$mailId/$attachmentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksSyncMailRoute = ApiPublicHooksSyncMailRouteImport.update({
   id: '/api/public/hooks/sync-mail',
   path: '/api/public/hooks/sync-mail',
@@ -73,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/cases/$caseId': typeof AuthenticatedCasesCaseIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/evidence/$mailId/$attachmentId': typeof ApiEvidenceMailIdAttachmentIdRoute
   '/api/public/hooks/sync-mail': typeof ApiPublicHooksSyncMailRoute
 }
 export interface FileRoutesByTo {
@@ -83,6 +91,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/cases/$caseId': typeof AuthenticatedCasesCaseIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/evidence/$mailId/$attachmentId': typeof ApiEvidenceMailIdAttachmentIdRoute
   '/api/public/hooks/sync-mail': typeof ApiPublicHooksSyncMailRoute
 }
 export interface FileRoutesById {
@@ -95,6 +104,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/cases/$caseId': typeof AuthenticatedCasesCaseIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/evidence/$mailId/$attachmentId': typeof ApiEvidenceMailIdAttachmentIdRoute
   '/api/public/hooks/sync-mail': typeof ApiPublicHooksSyncMailRoute
 }
 export interface FileRouteTypes {
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/cases/$caseId'
     | '/api/auth/$'
+    | '/api/evidence/$mailId/$attachmentId'
     | '/api/public/hooks/sync-mail'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/cases/$caseId'
     | '/api/auth/$'
+    | '/api/evidence/$mailId/$attachmentId'
     | '/api/public/hooks/sync-mail'
   id:
     | '__root__'
@@ -128,6 +140,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/cases/$caseId'
     | '/api/auth/$'
+    | '/api/evidence/$mailId/$attachmentId'
     | '/api/public/hooks/sync-mail'
   fileRoutesById: FileRoutesById
 }
@@ -136,6 +149,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ChangePasswordRoute: typeof ChangePasswordRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiEvidenceMailIdAttachmentIdRoute: typeof ApiEvidenceMailIdAttachmentIdRoute
   ApiPublicHooksSyncMailRoute: typeof ApiPublicHooksSyncMailRoute
 }
 
@@ -197,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/evidence/$mailId/$attachmentId': {
+      id: '/api/evidence/$mailId/$attachmentId'
+      path: '/api/evidence/$mailId/$attachmentId'
+      fullPath: '/api/evidence/$mailId/$attachmentId'
+      preLoaderRoute: typeof ApiEvidenceMailIdAttachmentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-mail': {
       id: '/api/public/hooks/sync-mail'
       path: '/api/public/hooks/sync-mail'
@@ -229,6 +250,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ChangePasswordRoute: ChangePasswordRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiEvidenceMailIdAttachmentIdRoute: ApiEvidenceMailIdAttachmentIdRoute,
   ApiPublicHooksSyncMailRoute: ApiPublicHooksSyncMailRoute,
 }
 export const routeTree = rootRouteImport

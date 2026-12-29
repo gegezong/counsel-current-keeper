@@ -41,3 +41,4 @@ use the editor.
 
 - Staff management (`staff.functions.ts`): any liaison can add, rename, reset the password of, disable or enable other accounts; disabling or resetting raises `session_version` to end open logins; staff cannot disable themselves.
 - The liaison mailbox is whichever account the linked Outlook connection authorised; the app only reads its address (`getMailboxAddress`) and never stores or edits it.
+- Mail evidence uses the private `mail-evidence` bucket; stored paths are resolved from mail rows behind the local staff session, never from caller-supplied paths. Why: original contacts and attachments must not become public.

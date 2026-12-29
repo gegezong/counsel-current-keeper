@@ -43,6 +43,8 @@ export interface InboxMessage {
   conversationId?: string;
   subject?: string;
   from?: GraphAddress;
+  toRecipients?: GraphAddress[];
+  ccRecipients?: GraphAddress[];
   receivedDateTime: string;
   hasAttachments?: boolean;
   isDraft?: boolean;
@@ -55,6 +57,8 @@ export interface AttachmentInfo {
   name: string;
   size: number;
   isInline: boolean;
+  contentType: string;
+  type: string;
 }
 
 /** The address of the mailbox this connection reads and sends from, or null when Outlook does not reveal it. */
@@ -68,7 +72,7 @@ export async function listInboxSince(sinceIso: string, top: number): Promise<Inb
     $filter: `receivedDateTime ge ${sinceIso}`,
     $orderby: "receivedDateTime asc",
     $top: String(top),
-    $select: "id,conversationId,subject,from,receivedDateTime,hasAttachments,isDraft,body,uniqueBody",
+    $select: "id,conversationId,subject,from,receivedDateTime,hasAttachments,isDraft,body,uniqueBody,toRecipients,ccRecipients",
   });
   const data = await graph<{ value?: InboxMessage[] }>(`/me/mailFolders/inbox/messages?${params.toString()}`, {
     textBody: true,
@@ -76,16 +80,47 @@ export async function listInboxSince(sinceIso: string, top: number): Promise<Inb
   return data.value ?? [];
 }
 
+export async function getOriginalMessage(messageId: string): Promise<InboxMessage> {
+  return graph<InboxMessage>(`/me/messages/${encodeURIComponent(messageId)}?$select=id,subject,from,receivedDateTime,toRecipients,ccRecipients,body`, { textBody: true });
+}
+
 export async function listAttachments(messageId: string): Promise<AttachmentInfo[]> {
-  const data = await graph<{ value?: Array<{ id: string; name?: string; size?: number; isInline?: boolean }> }>(
-    `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,size,isInline`,
-  );
-  return (data.value ?? []).map((a) => ({
-    id: a.id,
-    name: a.name ?? "未命名附件",
-    size: a.size ?? 0,
-    isInline: a.isInline ?? false,
-  }));
+  const result: AttachmentInfo[] = [];
+  let path: string | null = `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,size,isInline,contentType`;
+  while (path) {
+    const data: { value?: Array<{ id: string; name?: string; size?: number; isInline?: boolean; contentType?: string; "@odata.type"?: string }>; "@odata.nextLink"?: string } = await graph(path);
+    for (const a of data.value ?? []) result.push({ id: a.id, name: a.name ?? "未命名附件", size: a.size ?? 0, isInline: a.isInline ?? false, contentType: a.contentType ?? "application/octet-stream", type: a["@odata.type"] ?? "#microsoft.graph.fileAttachment" });
+    const next = data["@odata.nextLink"];
+    path = next ? new URL(next).pathname.replace(/^\/v1\.0/, "") + new URL(next).search : null;
+  }
+  return result;
+}
+
+export async function downloadOriginalAttachment(messageId: string, attachmentId: string): Promise<Blob> {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const outlookKey = process.env["MICROSOFT_OUTLOOK_API_KEY"];
+  if (!lovableKey || !outlookKey) throw new Error("Outlook 邮箱尚未连接");
+  const response = await fetch(`${GATEWAY_URL}/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/$value`, {
+    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": outlookKey, Prefer: 'IdType="ImmutableId"' },
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    console.error(`Outlook attachment failed [${response.status}]: ${text}`);
+    throw new Error(`读取附件失败 [${response.status}]`);
+  }
+  // Bound memory even if Graph metadata is incorrect.
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("附件内容为空");
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    size += part.value.byteLength;
+    if (size > 25 * 1024 * 1024) { await reader.cancel(); throw new Error("附件超过 25MB，请从原邮箱另行保存"); }
+    chunks.push(new Uint8Array(part.value));
+  }
+  return new Blob(chunks);
 }
 
 /** Forwards a received mail with its attachments, replacing the whole body so nothing quoted leaks. */

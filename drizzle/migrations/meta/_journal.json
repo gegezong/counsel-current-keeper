@@ -36,6 +36,13 @@
       "when": 1798528846352,
       "tag": "0004_local_staff_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798532280921,
+      "tag": "0005_mail_evidence_recipients",
+      "breakpoints": true
     }
   ]
 }

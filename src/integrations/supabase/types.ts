@@ -146,6 +146,7 @@ export type Database = {
           case_id: string | null
           conversation_id: string | null
           created_at: string
+          evidence_checked_at: string | null
           forward_body: string
           forward_error: string | null
           forward_status: string
@@ -157,6 +158,8 @@ export type Database = {
           from_name: string
           id: string
           kind: string
+          original_cc: NonNullable<Json>
+          original_to: NonNullable<Json>
           received_at: string
           sent_conversation_id: string | null
           source_message_id: string
@@ -171,6 +174,7 @@ export type Database = {
           case_id?: string | null
           conversation_id?: string | null
           created_at?: string
+          evidence_checked_at?: string | null
           forward_body?: string
           forward_error?: string | null
           forward_status?: string
@@ -182,6 +186,8 @@ export type Database = {
           from_name?: string
           id?: string
           kind: string
+          original_cc?: NonNullable<Json>
+          original_to?: NonNullable<Json>
           received_at: string
           sent_conversation_id?: string | null
           source_message_id: string
@@ -195,6 +201,7 @@ export type Database = {
           case_id?: string | null
           conversation_id?: string | null
           created_at?: string
+          evidence_checked_at?: string | null
           forward_body?: string
           forward_error?: string | null
           forward_status?: string
@@ -206,6 +213,8 @@ export type Database = {
           from_name?: string
           id?: string
           kind?: string
+          original_cc?: NonNullable<Json>
+          original_to?: NonNullable<Json>
           received_at?: string
           sent_conversation_id?: string | null
           source_message_id?: string
