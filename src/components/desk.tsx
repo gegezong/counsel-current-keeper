@@ -17,7 +17,7 @@ export function DirectionBadge({ kind }: { kind: string }) {
   const lawyer = kind === "lawyer_reply";
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded px-2 py-0.5 text-xs font-medium ${
+      className={`inline-flex shrink-0 whitespace-nowrap items-center rounded px-2 py-0.5 text-xs font-medium ${
         lawyer ? "bg-seal-soft text-seal" : "bg-accent text-primary"
       }`}
     >
@@ -39,7 +39,7 @@ const statusStyle: Record<string, string> = {
 
 export function StatusBadge({ status }: { status: string }) {
   return (
-    <span className={`inline-flex shrink-0 items-center rounded px-2 py-0.5 text-xs font-medium ${statusStyle[status] ?? "bg-muted text-muted-foreground"}`}>
+    <span className={`inline-flex shrink-0 whitespace-nowrap items-center rounded px-2 py-0.5 text-xs font-medium ${statusStyle[status] ?? "bg-muted text-muted-foreground"}`}>
       {status}
     </span>
   );

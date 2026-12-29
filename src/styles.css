@@ -175,3 +175,17 @@
     font-family: var(--font-sans);
   }
 }
+
+/* Keep only the ledger's own scrolling viewport responsible for sticky cells. */
+.ledger-table > div {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) var(--card);
+}
+.ledger-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ledger-table .ledger-operation {
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 12px -10px var(--muted-foreground);
+}

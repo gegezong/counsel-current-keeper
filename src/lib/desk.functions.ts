@@ -4,6 +4,7 @@ import { requireStaffSession } from "./staff-auth";
 import { combineLawyers, composeEmployeeBody, findLawyerLeaks, textToHtml } from "./redact";
 import { forwardWithNewBody, getMailboxAddress } from "./outlook.server";
 import { recomputeCaseStatus, runSync } from "./sync.server";
+import { applyLedgerFilters, ledgerFiltersSchema } from "./ledger-filters";
 
 const MAIL_COLUMNS =
   "id, case_id, kind, from_name, from_email, received_at, subject, body_text, attachments, ai_summary, ai_note, forward_to, forward_subject, forward_body, forward_status, forward_error, forwarded_at, cases(id, case_no, subject, requester_name, requester_email, category, status, created_at, branch, department, consult_lawyer, remark)";
@@ -55,22 +56,16 @@ export const getQueue = createServerFn({ method: "GET" })
 
 const PAGE_SIZE = 30;
 
-function cleanQuery(q: string): string {
-  return q.replace(/[,()%*\\"']/g, " ").trim().slice(0, 60);
-}
-
 export const getLedger = createServerFn({ method: "GET" })
   .middleware([requireStaffSession])
-  .inputValidator((d) => z.object({ q: z.string().max(100).default(""), page: z.number().int().min(1).default(1) }).parse(d))
+  .inputValidator((d) => ledgerFiltersSchema.and(z.object({ page: z.number().int().min(1).default(1) })).parse(d))
   .handler(async ({ data, context }) => {
-    const q = cleanQuery(data.q);
-    let query = context.supabase
+    const query = applyLedgerFilters(context.supabase
       .from("mails")
       .select(MAIL_COLUMNS, { count: "exact" })
       .order("received_at", { ascending: false })
       .order("id", { ascending: false })
-      .range((data.page - 1) * PAGE_SIZE, data.page * PAGE_SIZE - 1);
-    if (q) query = query.or(`subject.ilike.%${q}%,from_name.ilike.%${q}%,from_email.ilike.%${q}%,ai_summary.ilike.%${q}%,forward_subject.ilike.%${q}%`);
+      .range((data.page - 1) * PAGE_SIZE, data.page * PAGE_SIZE - 1), data);
     const { data: rows, count, error } = await query;
     if (error) throw new Error(error.message);
     return {
@@ -82,7 +77,8 @@ export const getLedger = createServerFn({ method: "GET" })
 
 export const exportLedger = createServerFn({ method: "GET" })
   .middleware([requireStaffSession])
-  .handler(async ({ context }) => {
+  .inputValidator((d) => ledgerFiltersSchema.parse(d))
+  .handler(async ({ data, context }) => {
     const all: Array<{
       case_no: string;
       branch: string;
@@ -93,6 +89,7 @@ export const exportLedger = createServerFn({ method: "GET" })
       direction: string;
       received_at: string;
       requester: string;
+      requester_email: string;
       from: string;
       to: string;
       subject: string;
@@ -103,13 +100,13 @@ export const exportLedger = createServerFn({ method: "GET" })
       forwarded_at: string | null;
     }> = [];
     const size = 500;
-    for (let from = 0; from < 20000; from += size) {
-      const { data: rows, error } = await context.supabase
+    for (let from = 0; from < 20000;) {
+      const { data: rows, error } = await applyLedgerFilters(context.supabase
         .from("mails")
         .select(MAIL_COLUMNS)
         .order("received_at", { ascending: true })
         .order("id", { ascending: true })
-        .range(from, from + size - 1);
+        .range(from, from + size - 1), data);
       if (error) throw new Error(error.message);
       const list = rows ?? [];
       for (const m of list) {
@@ -124,6 +121,7 @@ export const exportLedger = createServerFn({ method: "GET" })
           direction: isLawyer ? "律师 → 员工" : "员工 → 律师",
           received_at: m.received_at,
           requester: m.cases?.requester_name ?? "",
+          requester_email: m.cases?.requester_email ?? "",
           from: isLawyer ? "法律顾问" : `${m.from_name} <${m.from_email}>`,
           to: isLawyer ? m.forward_to.join("; ") : "法律顾问",
           subject: m.cases?.subject ?? m.subject,
@@ -135,6 +133,7 @@ export const exportLedger = createServerFn({ method: "GET" })
         });
       }
       if (list.length === 0) break;
+      from += list.length;
     }
     return all;
   });
