@@ -6,9 +6,10 @@ import { forwardWithNewBody, getMailboxAddress } from "./outlook.server";
 import { recomputeCaseStatus, runSync } from "./sync.server";
 import { evidenceFiles, mailAddresses } from "./mail-evidence";
 import { applyLedgerFilters, ledgerFiltersSchema } from "./ledger-filters";
+import { isLawyerNameUnchanged, lawyerIdForName, withCurrentLawyerName } from "./consulting-lawyer";
 
 const MAIL_COLUMNS =
-  "id, case_id, kind, from_name, from_email, received_at, subject, body_text, attachments, ai_summary, ai_note, forward_to, forward_subject, forward_body, forward_status, forward_error, forwarded_at, cases(id, case_no, subject, requester_name, requester_email, category, status, created_at, branch, department, consult_lawyer, remark)";
+  "id, case_id, kind, from_name, from_email, received_at, subject, body_text, attachments, ai_summary, ai_note, forward_to, forward_subject, forward_body, forward_status, forward_error, forwarded_at, cases(id, case_no, subject, requester_name, requester_email, category, status, created_at, branch, department, consult_lawyer, remark, consulting_lawyer:lawyers!consult_lawyer_id(name))";
 
 export interface AttachmentMeta {
   name: string;
@@ -47,7 +48,7 @@ export const getQueue = createServerFn({ method: "GET" })
     ]);
     if (mails.error) throw new Error(mails.error.message);
     return {
-      mails: (mails.data ?? []).map((m) => ({ ...m, attachments: toAttachments(m.attachments) })),
+      mails: (mails.data ?? []).map((m) => ({ ...m, cases: m.cases ? withCurrentLawyerName(m.cases) : null, attachments: toAttachments(m.attachments) })),
       configured: (lawyerCount.count ?? 0) > 0,
       lastSyncedAt: settings.data?.last_synced_at ?? null,
       lastSyncError: settings.data?.last_sync_error ?? null,
@@ -70,7 +71,7 @@ export const getLedger = createServerFn({ method: "GET" })
     const { data: rows, count, error } = await query;
     if (error) throw new Error(error.message);
     return {
-      rows: (rows ?? []).map((m) => ({ ...m, attachments: toAttachments(m.attachments) })),
+      rows: (rows ?? []).map((m) => ({ ...m, cases: m.cases ? withCurrentLawyerName(m.cases) : null, attachments: toAttachments(m.attachments) })),
       total: count ?? 0,
       pageSize: PAGE_SIZE,
     };
@@ -117,7 +118,7 @@ export const exportLedger = createServerFn({ method: "GET" })
           branch: m.cases?.branch ?? "",
           department: m.cases?.department ?? "",
           consult_date: m.cases?.created_at ?? null,
-          consult_lawyer: m.cases?.consult_lawyer ?? "",
+          consult_lawyer: m.cases ? withCurrentLawyerName(m.cases).consult_lawyer : "",
           remark: m.cases?.remark ?? "",
           direction: isLawyer ? "律师 → 员工" : "员工 → 律师",
           received_at: m.received_at,
@@ -144,14 +145,14 @@ export const getCase = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [c, mails] = await Promise.all([
-      context.supabase.from("cases").select("*").eq("id", data.id).maybeSingle(),
+      context.supabase.from("cases").select("*, consulting_lawyer:lawyers!consult_lawyer_id(name)").eq("id", data.id).maybeSingle(),
       context.supabase.from("mails").select(`${MAIL_COLUMNS}, original_to, original_cc, evidence_checked_at`).eq("case_id", data.id).order("received_at", { ascending: true }),
     ]);
     if (c.error) throw new Error(c.error.message);
     if (mails.error) throw new Error(mails.error.message);
     return {
-      case: c.data,
-      mails: (mails.data ?? []).map((m) => ({ ...m, attachments: evidenceFiles(m.attachments), originalTo: mailAddresses(m.original_to), originalCc: mailAddresses(m.original_cc) })),
+      case: c.data ? withCurrentLawyerName(c.data) : null,
+      mails: (mails.data ?? []).map((m) => ({ ...m, cases: m.cases ? withCurrentLawyerName(m.cases) : null, attachments: evidenceFiles(m.attachments), originalTo: mailAddresses(m.original_to), originalCc: mailAddresses(m.original_cc) })),
     };
   });
 
@@ -182,8 +183,17 @@ export const updateCaseInfo = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { id, ...fields } = data;
-    const { error } = await context.supabase.from("cases").update(fields).eq("id", id);
+    const { id, consult_lawyer, ...fields } = data;
+    const { data: current, error: readError } = await context.supabase.from("cases")
+      .select("consult_lawyer, consulting_lawyer:lawyers!consult_lawyer_id(name)").eq("id", id).maybeSingle();
+    if (readError || !current) throw new Error(readError?.message ?? "找不到这个事项");
+    let lawyerFields: { consult_lawyer?: string; consult_lawyer_id?: string | null } = {};
+    if (!isLawyerNameUnchanged(current, consult_lawyer)) {
+      const { data: lawyers, error: lookupError } = await context.supabase.from("lawyers").select("id, name").eq("name", consult_lawyer);
+      if (lookupError) throw new Error(lookupError.message);
+      lawyerFields = { consult_lawyer, consult_lawyer_id: lawyerIdForName(lawyers ?? [], consult_lawyer) };
+    }
+    const { error } = await context.supabase.from("cases").update({ ...fields, ...lawyerFields }).eq("id", id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

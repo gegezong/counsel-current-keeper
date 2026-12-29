@@ -99,6 +99,7 @@ export type Database = {
           case_no: string
           category: string
           consult_lawyer: string
+          consult_lawyer_id: string | null
           created_at: string
           department: string
           id: string
@@ -116,6 +117,7 @@ export type Database = {
           case_no?: string
           category?: string
           consult_lawyer?: string
+          consult_lawyer_id?: string | null
           created_at?: string
           department?: string
           id?: string
@@ -132,6 +134,7 @@ export type Database = {
           case_no?: string
           category?: string
           consult_lawyer?: string
+          consult_lawyer_id?: string | null
           created_at?: string
           department?: string
           id?: string
@@ -143,7 +146,15 @@ export type Database = {
           subject?: string
           summary?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "cases_consult_lawyer_id_fkey"
+            columns: ["consult_lawyer_id"]
+            isOneToOne: false
+            referencedRelation: "lawyers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       lawyers: {
         Row: {

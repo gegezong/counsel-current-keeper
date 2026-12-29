@@ -60,6 +60,8 @@ function LawyerDialog({ lawyer, onClose }: { lawyer: Lawyer | null; onClose: () 
       toast.success(lawyer ? "律师信息已更新" : "已添加律师");
       void qc.invalidateQueries({ queryKey: ["settings"] });
       void qc.invalidateQueries({ queryKey: ["queue"] });
+      void qc.invalidateQueries({ queryKey: ["ledger"] });
+      void qc.invalidateQueries({ queryKey: ["case"] });
       onClose();
     },
     onError: () => setError("保存失败：请填写律师姓名和至少一个正确的邮箱。"),
@@ -157,6 +159,8 @@ function SettingsPage() {
       setRemoving(null);
       void qc.invalidateQueries({ queryKey: ["settings"] });
       void qc.invalidateQueries({ queryKey: ["queue"] });
+      void qc.invalidateQueries({ queryKey: ["ledger"] });
+      void qc.invalidateQueries({ queryKey: ["case"] });
     },
     onError: () => toast.error("删除失败，请重试"),
   });

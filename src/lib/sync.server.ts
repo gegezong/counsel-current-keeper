@@ -50,7 +50,7 @@ export async function runSync(db: Db): Promise<SyncResult> {
   }
   const { data: lawyerRows, error: lawyersError } = await db
     .from("lawyers")
-    .select("name, firm, emails, phone, aliases, is_default")
+    .select("id, name, firm, emails, phone, aliases, is_default")
     .order("created_at", { ascending: true });
   if (lawyersError) {
     return { ok: false, needsSetup: false, added: 0, hasMore: false, error: "读取律师名单失败" };
@@ -132,6 +132,7 @@ export async function runSync(db: Db): Promise<SyncResult> {
             branch: previous?.branch ?? "",
             department: previous?.department ?? "",
             consult_lawyer: defaultLawyer.name,
+            consult_lawyer_id: defaultLawyer.id,
             subject: cleanSubject,
             requester_name: fromName || fromEmail,
             requester_email: fromEmail,
@@ -148,7 +149,7 @@ export async function runSync(db: Db): Promise<SyncResult> {
       if (caseRow && kind === "lawyer_reply") {
         // The ledger's 咨询律师 follows whoever actually answered.
         const replier = lawyers.find((l) => l.emails.some((e) => e.trim().toLowerCase() === fromEmail));
-        if (replier?.name) await db.from("cases").update({ consult_lawyer: replier.name }).eq("id", caseRow.id);
+        if (replier?.name) await db.from("cases").update({ consult_lawyer: replier.name, consult_lawyer_id: replier.id }).eq("id", caseRow.id);
       }
 
       const attachmentNames = attachments.map((a) => a.name);
