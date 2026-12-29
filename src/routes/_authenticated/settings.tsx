@@ -22,6 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/desk";
+import { StaffSettings } from "@/components/StaffSettings";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "系统设置 · 法务对接台" }, { name: "robots", content: "noindex" }] }),
@@ -203,12 +204,7 @@ function SettingsPage() {
           </ul>
         </section>
 
-        <section className="space-y-3 rounded-lg border bg-card p-6 shadow-paper">
-          <h2 className="font-serif text-lg font-semibold">法务对接人</h2>
-          <p className="text-sm leading-6 text-muted-foreground">
-            对接人是可以登录本系统、确认发送邮件的同事。系统不开放自行注册，新增或更换对接人需要由管理员发出邀请，对方通过邀请邮件设置账号后即可登录，与现有对接人共同处理同一个统一邮箱里的来信。
-          </p>
-        </section>
+        <StaffSettings />
 
         <form
           className="space-y-5 rounded-lg border bg-card p-6 shadow-paper"
