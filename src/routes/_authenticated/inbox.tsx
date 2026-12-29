@@ -33,7 +33,7 @@ function InboxPage() {
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["queue"] });
       void qc.invalidateQueries({ queryKey: ["ledger"] });
-      if (r.needsSetup) toast.info("请先在“系统设置”里填写律师邮箱");
+      if (r.needsSetup) toast.info("请先在“系统设置”里添加律师");
       else if (!r.ok) toast.error(r.error ?? "同步失败");
       else toast.success(r.added > 0 ? `发现 ${r.added} 封新邮件` : "没有新邮件");
     },

@@ -103,6 +103,40 @@ export type Database = {
         }
         Relationships: []
       }
+      lawyers: {
+        Row: {
+          aliases: string[]
+          created_at: string
+          emails: string[]
+          firm: string
+          id: string
+          is_default: boolean
+          name: string
+          phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          aliases?: string[]
+          created_at?: string
+          emails?: string[]
+          firm?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          phone?: string
+        }
+        Update: {
+          aliases?: string[]
+          created_at?: string
+          emails?: string[]
+          firm?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          phone?: string
+        }
+        Relationships: []
+      }
       mails: {
         Row: {
           ai_note: string

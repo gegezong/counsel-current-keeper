@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { composeEmployeeBody, findLawyerLeaks, textToHtml } from "./redact";
+import { combineLawyers, composeEmployeeBody, findLawyerLeaks, textToHtml } from "./redact";
 import { forwardWithNewBody } from "./outlook.server";
 import { recomputeCaseStatus, runSync } from "./sync.server";
 
@@ -27,18 +27,15 @@ function toAttachments(value: unknown): AttachmentMeta[] {
 export const getQueue = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [mails, settings, openCases] = await Promise.all([
+    const [lawyerCount, mails, settings, openCases] = await Promise.all([
+      context.supabase.from("lawyers").select("id", { count: "exact", head: true }),
       context.supabase
         .from("mails")
         .select(MAIL_COLUMNS)
         .in("forward_status", ["pending", "sending"])
         .order("received_at", { ascending: true })
         .limit(100),
-      context.supabase
-        .from("app_settings")
-        .select("lawyer_emails, last_synced_at, last_sync_error")
-        .eq("id", 1)
-        .single(),
+      context.supabase.from("app_settings").select("last_synced_at, last_sync_error").eq("id", 1).single(),
       context.supabase
         .from("cases")
         .select("id, case_no, subject, requester_name")
@@ -49,7 +46,7 @@ export const getQueue = createServerFn({ method: "GET" })
     if (mails.error) throw new Error(mails.error.message);
     return {
       mails: (mails.data ?? []).map((m) => ({ ...m, attachments: toAttachments(m.attachments) })),
-      configured: (settings.data?.lawyer_emails.length ?? 0) > 0,
+      configured: (lawyerCount.count ?? 0) > 0,
       lastSyncedAt: settings.data?.last_synced_at ?? null,
       lastSyncError: settings.data?.last_sync_error ?? null,
       openCases: openCases.data ?? [],
@@ -193,13 +190,16 @@ export const updateCaseInfo = createServerFn({ method: "POST" })
 export const getSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("app_settings")
-      .select("lawyer_name, lawyer_emails, lawyer_aliases, internal_domains, last_synced_at, last_sync_error")
-      .eq("id", 1)
-      .single();
-    if (error) throw new Error(error.message);
-    return data;
+    const [settings, lawyers] = await Promise.all([
+      context.supabase.from("app_settings").select("internal_domains, last_synced_at, last_sync_error").eq("id", 1).single(),
+      context.supabase
+        .from("lawyers")
+        .select("id, name, firm, emails, phone, aliases, is_default")
+        .order("created_at", { ascending: true }),
+    ]);
+    if (settings.error) throw new Error(settings.error.message);
+    if (lawyers.error) throw new Error(lawyers.error.message);
+    return { ...settings.data, lawyers: lawyers.data ?? [] };
   });
 
 const listOf = (item: z.ZodString) => z.array(item).max(20);
@@ -209,9 +209,6 @@ export const saveSettings = createServerFn({ method: "POST" })
   .inputValidator((d) =>
     z
       .object({
-        lawyer_name: z.string().trim().max(50),
-        lawyer_emails: listOf(z.string().trim().toLowerCase().email().max(255)).min(1),
-        lawyer_aliases: listOf(z.string().trim().min(2).max(60)),
         internal_domains: listOf(
           z
             .string()
@@ -228,6 +225,44 @@ export const saveSettings = createServerFn({ method: "POST" })
       .from("app_settings")
       .update({ ...data, updated_at: new Date().toISOString() })
       .eq("id", 1);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const saveLawyer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        name: z.string().trim().min(1).max(50),
+        firm: z.string().trim().max(80),
+        emails: listOf(z.string().trim().toLowerCase().email().max(255)).min(1),
+        phone: z.string().trim().max(40),
+        aliases: listOf(z.string().trim().min(2).max(60)),
+        is_default: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const db = context.supabase;
+    const { id, ...fields } = data;
+    const { count } = await db.from("lawyers").select("id", { count: "exact", head: true });
+    // The first lawyer is always the default recipient.
+    const makeDefault = fields.is_default || (count ?? 0) === 0;
+    const saved = id
+      ? await db.from("lawyers").update({ ...fields, is_default: makeDefault }).eq("id", id).select("id").maybeSingle()
+      : await db.from("lawyers").insert({ ...fields, is_default: makeDefault }).select("id").maybeSingle();
+    if (saved.error || !saved.data) throw new Error(saved.error?.message ?? "找不到这位律师");
+    if (makeDefault) await db.from("lawyers").update({ is_default: false }).neq("id", saved.data.id).eq("is_default", true);
+    return { ok: true };
+  });
+
+export const deleteLawyer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("lawyers").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -297,22 +332,19 @@ export const approveMail = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ ok: boolean; error: string | null }> => {
     const db = context.supabase;
-    const [settings, mail] = await Promise.all([
-      db.from("app_settings").select("lawyer_name, lawyer_emails, lawyer_aliases").eq("id", 1).single(),
+    const [lawyerRows, mail] = await Promise.all([
+      db.from("lawyers").select("name, firm, emails, phone, aliases"),
       db.from("mails").select("id, kind, case_id, source_message_id, forward_status").eq("id", data.id).single(),
     ]);
-    if (settings.error || !settings.data || mail.error || !mail.data) return { ok: false, error: "找不到这封邮件" };
+    if (lawyerRows.error || mail.error || !mail.data) return { ok: false, error: "找不到这封邮件" };
     if (!mail.data.case_id) return { ok: false, error: "请先选择这封回信属于哪个事项" };
 
-    const lawyerEmails = settings.data.lawyer_emails.map((e) => e.toLowerCase());
+    const identity = combineLawyers(lawyerRows.data ?? []);
+    const lawyerEmails = identity.emails.map((e) => e.toLowerCase());
     if (mail.data.kind === "lawyer_reply") {
       // Rule: nothing sent to an employee may carry the lawyer's contact details.
       if (data.to.some((t) => lawyerEmails.includes(t))) return { ok: false, error: "收件人不能是律师邮箱" };
-      const leaks = findLawyerLeaks(`${data.subject}\n${data.body}`, {
-        name: settings.data.lawyer_name,
-        emails: settings.data.lawyer_emails,
-        aliases: settings.data.lawyer_aliases,
-      });
+      const leaks = findLawyerLeaks(`${data.subject}\n${data.body}`, identity);
       if (leaks.length > 0) {
         return { ok: false, error: `内容中仍包含律师信息（${leaks.join("、")}），请删除后再发送` };
       }

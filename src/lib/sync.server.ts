@@ -4,6 +4,7 @@ import { analyzeMail } from "./ai.server";
 import { listAttachments, listInboxSince } from "./outlook.server";
 import {
   classifySender,
+  combineLawyers,
   composeEmployeeBody,
   composeLawyerBody,
   extractCaseNo,
@@ -46,10 +47,20 @@ export async function runSync(db: Db): Promise<SyncResult> {
   if (settingsError || !settings) {
     return { ok: false, needsSetup: false, added: 0, hasMore: false, error: "读取系统设置失败" };
   }
-  if (settings.lawyer_emails.length === 0) {
+  const { data: lawyerRows, error: lawyersError } = await db
+    .from("lawyers")
+    .select("name, firm, emails, phone, aliases, is_default")
+    .order("created_at", { ascending: true });
+  if (lawyersError) {
+    return { ok: false, needsSetup: false, added: 0, hasMore: false, error: "读取律师名单失败" };
+  }
+  const lawyers = (lawyerRows ?? []).filter((l) => l.emails.length > 0);
+  const defaultLawyer = lawyers.find((l) => l.is_default) ?? lawyers[0];
+  if (!defaultLawyer) {
     return { ok: true, needsSetup: true, added: 0, hasMore: false, error: null };
   }
-  const lawyer = { name: settings.lawyer_name, emails: settings.lawyer_emails, aliases: settings.lawyer_aliases };
+  const lawyer = combineLawyers(lawyers);
+  const lawyerEmails = lawyer.emails;
 
   try {
     const since = new Date(settings.sync_cursor).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -62,7 +73,7 @@ export async function runSync(db: Db): Promise<SyncResult> {
       if (msg.isDraft) continue;
       const fromEmail = (msg.from?.emailAddress?.address ?? "").toLowerCase();
       const fromName = msg.from?.emailAddress?.name ?? "";
-      const sender = classifySender(fromEmail, settings.lawyer_emails, settings.internal_domains);
+      const sender = classifySender(fromEmail, lawyerEmails, settings.internal_domains);
       if (sender === "ignored") continue;
 
       const { data: existing } = await db.from("mails").select("id").eq("source_message_id", msg.id).maybeSingle();
@@ -86,8 +97,8 @@ export async function runSync(db: Db): Promise<SyncResult> {
           kind,
           subject: cleanSubject,
           body: bodyText,
-          lawyerName: settings.lawyer_name,
-          lawyerAliases: settings.lawyer_aliases,
+          lawyerName: "",
+          lawyerAliases: lawyer.aliases,
         });
         summary = ai.summary || summary;
         category = ai.category;
@@ -136,7 +147,7 @@ export async function runSync(db: Db): Promise<SyncResult> {
           .insert({
             branch: previous?.branch ?? "",
             department: previous?.department ?? "",
-            consult_lawyer: settings.lawyer_name,
+            consult_lawyer: defaultLawyer.name,
             subject: cleanSubject,
             requester_name: fromName || fromEmail,
             requester_email: fromEmail,
@@ -150,15 +161,21 @@ export async function runSync(db: Db): Promise<SyncResult> {
         caseRow = data;
       }
 
+      if (caseRow && kind === "lawyer_reply") {
+        // The ledger's 咨询律师 follows whoever actually answered.
+        const replier = lawyers.find((l) => l.emails.some((e) => e.trim().toLowerCase() === fromEmail));
+        if (replier?.name) await db.from("cases").update({ consult_lawyer: replier.name }).eq("id", caseRow.id);
+      }
+
       const attachmentNames = attachments.map((a) => a.name);
       let forwardTo: string[] = [];
       let forwardSubject = "";
       let forwardBody = "";
       if (kind === "employee_request" && caseRow) {
-        forwardTo = settings.lawyer_emails.slice(0, 1);
+        forwardTo = defaultLawyer.emails.slice(0, 1);
         forwardSubject = `[${caseRow.case_no}] ${cleanSubject}`;
         forwardBody = composeLawyerBody({
-          lawyerName: settings.lawyer_name,
+          lawyerName: defaultLawyer.name,
           caseNo: caseRow.case_no,
           requesterName: caseRow.requester_name,
           attachmentNames,

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { classifySender, extractCaseNo, findLawyerLeaks, redactLawyerInfo } from "@/lib/redact";
+import { classifySender, combineLawyers, extractCaseNo, findLawyerLeaks, redactLawyerInfo } from "@/lib/redact";
+
+describe("律师名单中的每一位律师都要对员工隐去", () => {
+  const all = combineLawyers([
+    { name: "王建国", firm: "正信律师事务所", emails: ["wang.jg@lawfirm.cn"], phone: "", aliases: [] },
+    { name: "李晓梅", firm: "", emails: ["li@otherfirm.cn"], phone: "021 5555 0000", aliases: ["李助理"] },
+  ]);
+  it("第二位律师的姓名、邮箱、电话同样被删除并能被检查出来", () => {
+    const text = "王建国认为可行，详情可联系李晓梅 li@otherfirm.cn 或 021 5555 0000";
+    expect(findLawyerLeaks(text, all)).toEqual(expect.arrayContaining(["王建国", "李晓梅", "li@otherfirm.cn", "021 5555 0000"]));
+    expect(findLawyerLeaks(redactLawyerInfo(text, all), all)).toEqual([]);
+  });
+});
 
 const lawyer = { name: "王建国", emails: ["wang.jg@lawfirm.cn"], aliases: ["正信律师事务所"] };
 

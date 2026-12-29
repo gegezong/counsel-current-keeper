@@ -6,6 +6,23 @@ export interface LawyerIdentity {
   aliases: string[];
 }
 
+export interface LawyerRecord {
+  name: string;
+  firm: string;
+  emails: string[];
+  phone: string;
+  aliases: string[];
+}
+
+/** Every configured lawyer is hidden from employees, not only the one who wrote the reply. */
+export function combineLawyers(lawyers: LawyerRecord[]): LawyerIdentity {
+  return {
+    name: "",
+    emails: lawyers.flatMap((l) => l.emails),
+    aliases: lawyers.flatMap((l) => [l.name, l.firm, l.phone, ...l.aliases]).map((t) => t.trim()).filter(Boolean),
+  };
+}
+
 export const LAWYER_PLACEHOLDER = "法律顾问";
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;

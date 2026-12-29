@@ -35,3 +35,4 @@ use the editor.
 - Mail is forwarded with Graph `createForward` + body replacement (`src/lib/outlook.server.ts`) so attachments carry over and no quoted original leaks.
 - Redaction and sender rules are pure functions in `src/lib/redact.ts`, tested in `src/test/redact.test.ts`; `approveMail` re-checks leaks server-side.
 - AI calls use `@lovable.dev/ai-gateway` `streamResponse` in `src/lib/ai.server.ts`; regenerate types with `bunx ai-gateway generate --model <slug>` when changing models.
+- Lawyers live in the `lawyers` table (many, one default); redaction and leak checks always use `combineLawyers` over the whole list, never a single lawyer. Why: any listed lawyer's contact details must stay hidden from employees.
