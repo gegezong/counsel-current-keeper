@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/desk";
 import { StaffSettings } from "@/components/StaffSettings";
+import { MailboxSettings } from "@/components/MailboxSettings";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "系统设置 · 法务对接台" }, { name: "robots", content: "noindex" }] }),
@@ -165,7 +166,7 @@ function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="系统设置" desc="告诉系统谁是律师、哪些是公司同事，邮件才能被正确识别" />
+      <PageHeader title="系统设置" desc="管理对接邮箱、对接人、律师和公司域名，邮件才能被正确识别" />
       <div className="mx-auto max-w-2xl space-y-6 px-6 py-8">
         {settings.isError && <p className="text-sm text-destructive">加载失败，请刷新页面重试。</p>}
         <section className="space-y-4 rounded-lg border bg-card p-6 shadow-paper">
@@ -203,6 +204,8 @@ function SettingsPage() {
             ))}
           </ul>
         </section>
+
+        <MailboxSettings lastSyncedAt={settings.data?.last_synced_at ?? null} />
 
         <StaffSettings />
 

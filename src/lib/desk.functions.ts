@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { combineLawyers, composeEmployeeBody, findLawyerLeaks, textToHtml } from "./redact";
-import { forwardWithNewBody } from "./outlook.server";
+import { forwardWithNewBody, getMailboxAddress } from "./outlook.server";
+import { requireStaff } from "./staff-access.server";
 import { recomputeCaseStatus, runSync } from "./sync.server";
 
 const MAIL_COLUMNS =
@@ -269,7 +270,23 @@ export const deleteLawyer = createServerFn({ method: "POST" })
 
 export const syncMailbox = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => runSync(context.supabase));
+  .handler(async ({ context }) => {
+    await requireStaff(context.supabase);
+    return runSync(context.supabase);
+  });
+
+/** Which Outlook mailbox the app is connected to. The mailbox itself is chosen by the Outlook connection, not stored here. */
+export const getMailbox = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireStaff(context.supabase);
+    try {
+      return { connected: true, address: await getMailboxAddress() };
+    } catch (error) {
+      console.error("Mailbox check failed", error);
+      return { connected: false, address: null };
+    }
+  });
 
 export const assignCase = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

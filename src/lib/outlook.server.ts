@@ -1,3 +1,5 @@
+import { mailboxFromContext } from "./mailbox";
+
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/microsoft_outlook";
 
 interface GraphInit {
@@ -53,6 +55,12 @@ export interface AttachmentInfo {
   name: string;
   size: number;
   isInline: boolean;
+}
+
+/** The address of the mailbox this connection reads and sends from, or null when Outlook does not reveal it. */
+export async function getMailboxAddress(): Promise<string | null> {
+  const data = await graph<{ "@odata.context"?: string }>("/me/mailFolders/inbox?$select=id");
+  return mailboxFromContext(data?.["@odata.context"]);
 }
 
 export async function listInboxSince(sinceIso: string, top: number): Promise<InboxMessage[]> {
